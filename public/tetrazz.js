@@ -1,4 +1,4 @@
-// Tétrade : moteur de jeu, harmonie, son et classement en ligne.
+// Tetrazz : moteur de jeu, harmonie, son et classement en ligne.
 // Le bloc { } garde toutes les variables hors de la portée globale.
 {
 const $=s=>document.querySelector(s);
@@ -48,12 +48,12 @@ function voiceLead(ch,prev){
  return best||[60,64,67]}
 
 let P={das:133,arr:17,sdf:20,vol:70,drum:45,bg:0,mute:false,keys:JSON.parse(JSON.stringify(DEF)),labels:{},lastMode:'marathon'};
-try{const s=JSON.parse(localStorage.getItem('tetrade-p')||'null');if(s)P={...P,...s,keys:{...JSON.parse(JSON.stringify(DEF)),...(s.keys||{})},labels:s.labels||{}}}catch(e){}
-const saveP=()=>{try{localStorage.setItem('tetrade-p',JSON.stringify(P))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem('tetrazz-p')||'null');if(s)P={...P,...s,keys:{...JSON.parse(JSON.stringify(DEF)),...(s.keys||{})},labels:s.labels||{}}}catch(e){}
+const saveP=()=>{try{localStorage.setItem('tetrazz-p',JSON.stringify(P))}catch(e){}};
 if(!P.bass0){P.bg=0;P.bass0=true;saveP()} // walking bass retirée : coupée une fois pour toutes, le curseur peut la remettre
 let BEST={};
-try{BEST=JSON.parse(localStorage.getItem('tetrade-best')||'{}')||{}}catch(e){}
-const saveBest=()=>{try{localStorage.setItem('tetrade-best',JSON.stringify(BEST))}catch(e){}};
+try{BEST=JSON.parse(localStorage.getItem('tetrazz-best')||'{}')||{}}catch(e){}
+const saveBest=()=>{try{localStorage.setItem('tetrazz-best',JSON.stringify(BEST))}catch(e){}};
 
 const game=$('#game'),stage=$('#stage'),well=$('#well'),bc=$('#cBoard'),hc=$('#cHold'),nc=$('#cNext');
 const bx=bc.getContext('2d'),hx=hc.getContext('2d'),nx=nc.getContext('2d');
@@ -370,7 +370,7 @@ function overlay(k){
  hdr();if(!k||k==='play'||k==='ready'){ov.hidden=true;return}
  const touch=matchMedia('(pointer:coarse)').matches,spr=S.mode==='sprint',lbB=ONLINE?'<button type="button" data-go="lb">Classement</button>':'',again=`<div class="modes"><button type="button" class="pri" data-go="restart">Rejouer</button>${lbB}<button type="button" data-go="menu">Menu</button></div>`,pubZ=`<div id="pubZ">${pubHTML()}</div>`;
  let h='';
- if(k==='menu')h=`<h1>Tétrade</h1><p>Chaque ligne joue un accord jazz en do majeur. Plus l’attaque est forte, plus l’accord est riche, et sa couleur se prolonge sur les lignes suivantes.</p>
+ if(k==='menu')h=`<h1>Tetrazz</h1><p>Chaque ligne joue un accord jazz en do majeur. Plus l’attaque est forte, plus l’accord est riche, et sa couleur se prolonge sur les lignes suivantes.</p>
   <div class="modes"><button type="button" data-go="marathon" class="${P.lastMode!=='sprint'?'pri':''}">Marathon</button><button type="button" data-go="sprint" class="${P.lastMode==='sprint'?'pri':''}">40 lignes</button>${lbB}</div>
   <p class="small">${touch?'Glisse pour déplacer, touche à gauche ou à droite pour tourner, lance vers le bas pour poser, vers le haut pour réserver.':`Entrée pour jouer, ${esc(kl(P.keys.restart[0]||'KeyR'))} pour recommencer à tout moment. Touches, DAS et ARR dans Réglages.`}</p>`;
  else if(k==='pause')h=`<h2>Pause</h2><div class="modes"><button type="button" class="pri" data-go="resume">Reprendre</button><button type="button" data-go="restart">Recommencer</button><button type="button" data-go="menu">Menu</button></div>`;
@@ -414,7 +414,7 @@ $('#bSet').addEventListener('click',openSheet);$('#bClose').addEventListener('cl
 sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
 
 /* ---------- classement en ligne (Supabase, configuré dans config.js) ---------- */
-const CFG=window.TETRADE||{},ONLINE=!!(CFG.supabaseUrl&&CFG.supabaseKey&&/^https:\/\//.test(CFG.supabaseUrl));
+const CFG=window.TETRAZZ||{},ONLINE=!!(CFG.supabaseUrl&&CFG.supabaseKey&&/^https:\/\//.test(CFG.supabaseUrl));
 const API=ONLINE?String(CFG.supabaseUrl).replace(/\/+$/,'')+'/rest/v1/':'';
 const lbSheet=$('#lbSheet'),lbBody=$('#lbBody');
 const LB={mode:'sprint',rows:{},total:{},st:{}};

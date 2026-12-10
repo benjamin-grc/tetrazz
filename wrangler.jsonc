@@ -1,0 +1,9 @@
+// Tetrazz sur Cloudflare Workers : un site statique, servi depuis public/.
+// Le nom doit être identique à celui du Worker dans le tableau de bord Cloudflare.
+{
+  "name": "tetrazz",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public"
+  }
+}

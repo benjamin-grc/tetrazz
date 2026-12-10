@@ -1,10 +1,8 @@
-# Tétrade
+# Tetrazz
 
 Un jeu de blocs jazz avec la maniabilité des jeux compétitifs modernes. Chaque ligne effacée joue un accord en do majeur. Plus l'attaque est forte, plus l'accord est riche, et sa couleur passe aux lignes suivantes.
 
-**Jouer : https://benjamin-grc.github.io/tetrazz/**
-
-Le jeu tient dans quatre fichiers statiques, sans dépendance ni étape de compilation. Il tourne dans n'importe quel navigateur récent, au clavier ou au doigt.
+Le jeu tient dans quatre fichiers statiques, sans dépendance ni étape de compilation. Il tourne dans n'importe quel navigateur récent, au clavier ou au doigt. Il est hébergé sur Cloudflare, et le classement en ligne est sur Supabase.
 
 ## Jouer en local
 
@@ -68,21 +66,28 @@ Tous les sons sont synthétisés en direct avec la Web Audio API.
 public/            le site publié
   index.html
   style.css
-  tetrade.js       moteur, harmonie, son, interface, classement
+  tetrazz.js       moteur, harmonie, son, interface, classement
   config.js        réglages du classement (réécrit au déploiement)
+scripts/
+  config.mjs       écrit public/config.js à partir des variables de build
 supabase/
   schema.sql       base du classement en ligne
-.github/workflows/
-  pages.yml        déploiement automatique sur GitHub Pages
+wrangler.jsonc     configuration Cloudflare
 ```
 
-## Mettre en ligne avec GitHub Pages
+## Mettre en ligne avec Cloudflare
 
-1. Dans le dépôt, ouvre **Settings → Pages**, puis choisis **GitHub Actions** comme source.
-2. Chaque push sur `main` publie le dossier `public/`. Tu peux aussi relancer la publication depuis l'onglet **Actions** : choisis « Déployer sur GitHub Pages », puis **Run workflow**.
-3. Le jeu est servi à https://benjamin-grc.github.io/tetrazz/.
+Cloudflare sert le dossier `public/` comme site statique, avec Workers et ses fichiers statiques. Les requêtes vers ces fichiers sont gratuites et illimitées. Le dépôt GitHub peut rester privé.
 
-Sur un compte GitHub gratuit, Pages exige un dépôt public.
+1. Dans le tableau de bord Cloudflare, ouvre **Workers & Pages**, clique sur **Create application**, puis choisis **GitHub**.
+2. Autorise l'application Cloudflare sur GitHub. Tu peux lui donner accès à ce seul dépôt.
+3. Choisis le dépôt `tetrazz`, puis règle le projet :
+   - **Nom du projet** : `tetrazz`, le même que dans `wrangler.jsonc`, sinon le build échoue ;
+   - **Build command** : `node scripts/config.mjs` ;
+   - **Deploy command** : `npx wrangler deploy`, la valeur par défaut.
+4. Clique sur **Save and Deploy**. Le jeu est servi à l'adresse `tetrazz.<ton-sous-domaine>.workers.dev`. Tu peux ensuite y brancher ton propre nom de domaine.
+
+Ensuite, chaque push sur `main` redéploie le jeu.
 
 ## Classement en ligne avec Supabase
 
@@ -90,11 +95,13 @@ Le classement garde le meilleur temps aux 40 lignes et le meilleur score maratho
 
 1. Crée un projet gratuit sur [supabase.com](https://supabase.com).
 2. Dans **SQL Editor**, colle le contenu de `supabase/schema.sql`, puis clique sur **Run**. Le script peut être relancé sans risque.
-3. Dans les réglages du projet, copie l'URL du projet (`https://xxxx.supabase.co`) et la clé **publishable** (`sb_publishable_…`). La clé secrète ne doit jamais se retrouver dans le jeu, et le déploiement la refuse.
-4. Sur GitHub, ouvre **Settings → Secrets and variables → Actions**, puis l'onglet **Variables**. Ajoute :
+3. Dans les réglages du projet, copie l'URL du projet (`https://xxxx.supabase.co`) et la clé **publishable** (`sb_publishable_…`). La clé secrète ne doit jamais se retrouver dans le jeu, et le build la refuse.
+4. Dans Cloudflare, ouvre le Worker `tetrazz`, puis **Settings → Build**. Dans **Variables and secrets**, la partie des variables de build, ajoute :
    - `SUPABASE_URL`
    - `SUPABASE_PUBLISHABLE_KEY`
-5. Relance la publication. Quand le bouton **Classement** apparaît dans le menu du jeu, la connexion fonctionne.
+
+   Ce ne sont pas des variables d'exécution : le script de build les lit pour écrire `config.js`.
+5. Relance un déploiement, en poussant un commit ou depuis l'onglet **Deployments**. Quand le bouton **Classement** apparaît dans le menu du jeu, la connexion fonctionne.
 
 La clé publishable est faite pour être visible dans le navigateur. Ce sont les règles de `schema.sql` qui protègent la base : tout le monde peut lire et ajouter des scores, personne ne peut les modifier ni les effacer.
 

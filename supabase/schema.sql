@@ -1,4 +1,4 @@
--- Tétrade : classement en ligne
+-- Tetrazz : classement en ligne
 -- À coller dans Supabase : SQL Editor, nouvelle requête, puis « Run ». On peut le relancer sans risque.
 
 create table if not exists public.scores (
