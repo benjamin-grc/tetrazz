@@ -247,48 +247,77 @@ function pulse(pc){const k=KEYPC[pc];if(!k)return;k.classList.add('pulse');clear
 
 function cancelCad(tt){if(BG.cad&&AC)BG.cad.g.gain.setTargetAtTime(0,Math.max(AC.currentTime,tt||0),.04);BG.cad=null;BG.tok++}
 function showChord(name,deg,pcs,c){chordEl.classList.remove('bg');$('#chN').textContent=name;$('#chD').textContent=deg;lightKeys(pcs,c)}
-// chaque attaque a son accord de référence : les accords du do majeur, et deux accords empruntés,
-// tous majeurs septième, pour les T-spins double et triple
-const REF={single:[0,'maj'],double:[9,'m'],triple:[2,'m'],quad:[7,'dom'],mini:[4,'m'],tss:[5,'maj'],tsd:[3,'maj'],tst:[8,'maj'],pc:[0,'maj']};
+// chaque attaque a son accord de référence ; une série de lignes d'affilée monte la gamme degré par degré
+// à partir de cet accord (Do, Ré, Mi, Fa… pour des simples), et l'accord s'enrichit à chaque ligne
+const MAJ=[0,2,4,5,7,9,11],MIN=[0,2,3,5,7,8,10];
+// [gamme, degré de départ] : do majeur, et do mineur pour les accords empruntés des T-spins double et triple
+const REF={single:[MAJ,0],double:[MAJ,5],triple:[MAJ,1],quad:[MAJ,4],mini:[MAJ,2],tss:[MAJ,3],tsd:[MIN,2],tst:[MIN,5],pc:[MAJ,0]};
 const REF_LABEL={single:'Simple',double:'Double',triple:'Triple',quad:'Quadruple',mini:'T-spin mini',tss:'T-spin simple',tsd:'T-spin double',tst:'T-spin triple',pc:'Perfect clear'};
 function attackKey(n,ts,pc0){return pc0?'pc':ts===1?'mini':ts===2?['tss','tss','tsd','tst'][n]||'tss':['single','single','double','triple','quad'][n]||'single'}
-// intervalles des degrés, en demi-tons au-dessus de la fondamentale (11 = ♯11 sur les accords majeurs)
-const DEG_IV={maj:{R:0,3:4,5:7,7:11,9:14,11:18,13:21},m:{R:0,3:3,5:7,7:10,9:14,11:17,13:21},dom:{R:0,3:4,5:7,7:10,9:14,11:17,13:21}};
-// la série de lignes enrichit l'accord : 1 note, puis une autre, puis tierce et septième… jusqu'à la 10e ligne
-const STEPS=[['R'],['5'],['3','7'],['R','3','7'],['R','3','5','7'],['R','3','7','9'],['R','3','5','7','9'],['R','3','7','9','13'],['R','3','5','7','9','13'],['R','3','5','7','9','11','13']];
-// notes évitées selon l'accord, pour rester consonant dans la tonalité, et leur remplaçant
-const AVOID={9:{13:'11'},4:{9:'11',13:'11'},7:{11:'13'}};
-function refChord(key,step){
- const [r,q]=REF[key],av=AVOID[r]||{},iv=DEG_IV[q];
- const degs=[...new Set(STEPS[step].map(d=>av[d]||d))];
- const pcs=[...new Set(degs.map(d=>(r+iv[d])%12))];
- const has=d=>degs.includes(d),seventh=has('7');
+// ce que joue chaque ligne de la série, de la 1re à la 10e : une note, une autre note, puis l'accord sans quinte
+// (fondamentale, tierce, septième) deux fois, puis la neuvième, la treizième, la quinte, la onzième
+const STEPS=[['R'],['R'],['R','3','7'],['R','3','7'],['R','3','7','9'],['R','3','7','9','13'],['R','3','5','7','9','13'],['R','3','5','7','9','11','13'],['R','3','5','7','9','11','13'],['R','3','5','7','9','11','13']];
+const DEG_J={R:0,3:2,5:4,7:6,9:1,11:3,13:5}; // place du degré dans la gamme, au-dessus de la fondamentale
+function refChord(key,k){
+ const [sc,d0]=REF[key],d=key==='pc'?0:d0+k,tone=x=>sc[(d+DEG_J[x])%7],r=tone('R');
+ const iv=x=>(tone(x)-r+12)%12+(['9','11','13'].includes(x)?12:0);
+ const core=['R','3','5','7'].map(tone);
+ // une extension un demi-ton au-dessus d'une note de l'accord frotte : la onzième la remplace, ou rien
+ // la ♭13 aussi est laissée de côté
+ const avoid=x=>core.some(p=>(tone(x)-p+12)%12===1)||(x==='13'&&iv(x)===20);
+ const degs=[];
+ for(const x of STEPS[key==='pc'?9:Math.min(9,k)]){let y=x;if((y==='9'||y==='13')&&avoid(y))y='11';if(y==='11'&&avoid(y))continue;if(!degs.includes(y))degs.push(y)}
+ const q=iv('3')===4?(iv('7')===11?'maj':'dom'):iv('5')===6?'hd':'m',has=x=>degs.includes(x);
  let suf='';
- if(seventh){const top=has('13')&&has('11')&&q==='maj'?'13♯11':has('13')?'13':has('11')?'11':has('9')?'9':'7';
-  suf=q==='maj'?'maj'+top:q==='m'?'m'+top:top}
- // une ou deux notes seules : juste le nom de la fondamentale
- return{pcs,q,lv:step>=8?5:3,name:NN[r]+(suf?(suf==='5'?'':' ')+suf:'')}}
+ if(has('7')){const n9=has('9')&&iv('9')===14,n11=has('11')&&iv('11')===17,n13=has('13')&&iv('13')===21;
+  const ext=n13?'13':n11?'11':n9?'9':'7',alt=(has('11')&&iv('11')===18?'♯11':'')+(has('13')&&iv('13')===20?'♭13':'');
+  suf=(q==='maj'?'maj':q==='m'?'m':q==='hd'?'ø':'')+(q==='hd'&&ext==='9'?'7':ext)+alt}
+ return{r,q,n:degs.length,pcs:[...new Set(degs.map(tone))],name:NN[r]+(suf?' '+suf:'')}}
+// placement au piano, registre médium : la fondamentale tout en bas (entre Ré3 et Ré4, un peu plus bas
+// quand l'accord est riche), les autres notes au-dessus jusqu'à Mi5 ou Fa5, au plus près de l'accord précédent
+function voiceRoot(ch,prev,first){
+ const r=ch.r,near=(a,b,ref)=>{let best=null;for(let m=a;m<=b;m++)if(m%12===r&&(best===null||Math.abs(m-ref)<Math.abs(best-ref)))best=m;return best};
+ // une note seule : autour du do du milieu, et la suivante au plus près
+ if(ch.n===1)return[near(55,66,first||!prev||!prev.length?60:prev[prev.length-1])];
+ const rich=ch.n>=5,root=near(rich?48:50,rich?59:62,prev&&prev.length?prev[0]:55),TOP=ch.n>=6?77:76;
+ const pu=prev&&prev.length>1?prev.slice(1):[64,67,71],pt=pu[pu.length-1];
+ const up=ch.pcs.filter(p=>p!==r),opts=up.map(pc=>{const a=[];for(let m=root+1;m<=TOP;m++)if(m%12===pc)a.push(m);return a});
+ const score=v=>{const top=v[v.length-1],all=[root,...v];let s=0;
+  for(const m of v)s+=Math.min(...pu.map(p=>Math.abs(p-m)));
+  for(const p of pu)s+=.5*Math.min(...v.map(m=>Math.abs(p-m)));
+  s+=Math.abs(top-pt)*.5;if(top>74)s+=(top-74)*2;
+  let sec=0;
+  for(let i=1;i<all.length;i++){const g=all[i]-all[i-1];if(g<=2&&++sec>1)s+=8; // deux secondes ou plus : grappe
+   if(g===1)s+=40;else if(g===2)s+=all[i-1]<60?9:i===all.length-1?2.5:6;
+   // dans le grave, une tierce mineure juste au-dessus de la fondamentale sonne pâteuse
+   if(i===1){if(g<3)s+=8;if(root<55&&g<4)s+=7;if(g>16)s+=(g-16)}else if(g>9)s+=(g-9)*1.5}
+  for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)if(all[j]-all[i]===13)s+=25;
+  return s+Math.abs((v[0]+top)/2-66)*.2};
+ let best=null,bs=Infinity;const cur=[];
+ (function rec(i){if(i===up.length){const v=cur.slice().sort((a,b)=>a-b),sc=score(v);if(sc<bs){bs=sc;best=v}return}
+  for(const m of opts[i]){cur.push(m);rec(i+1);cur.pop()}})(0);
+ return[root,...(best||[])]}
 function playClear(combo,key,c){
- const cb=Math.max(0,combo),step=key==='pc'?9:Math.min(9,cb),ch=refChord(key,step);
+ const step=key==='pc'?9:Math.min(9,Math.max(0,combo)),ch=refChord(key,Math.max(0,combo));
  S.he=Math.min(5,(step+1)/2); // la jauge suit la série de lignes : pleine à la 10e
- const N=voiceLead(ch,BG.pv,{center:66});BG.pv=N;BG.cv=N;
+ const N=voiceRoot(ch,BG.pv,step===0);BG.pv=N;BG.cv=N;
  const k=1+step*.04,dur=1.4+step*.12;
  const ok=ensureAudio()&&!P.mute,t=ok?qt('sw').t:0;
  cancelCad(t);const tok=BG.tok,show=()=>{if(tok===BG.tok)showChord(ch.name,(step+1)+' / 10',ch.pcs,c)};
  if(!ok)return show();
- at(t,show);playN(N,t,key.startsWith('t')||key==='mini'?.05:.012,dur,k);
+ at(t,show);playN(N,t,key.startsWith('t')||key==='mini'?.04:.012,dur,k);
 }
 // fin d'une série d'au moins 3 lignes : l'accord de Do se pose doucement, sans tension
 function cadence(c){
  if(!ensureAudio()||P.mute)return;
- const t=qt('sw').t+60/bpm();cancelCad(t);const tok=BG.tok,ch=refChord('single',4),g=AC.createGain();g.connect(bus);
- const N=voiceLead(ch,BG.pv,{center:66});BG.pv=N;BG.cv=N;
+ const t=qt('sw').t+60/bpm();cancelCad(t);const tok=BG.tok,g=AC.createGain();g.connect(bus);
+ const ch={r:0,n:4,pcs:[0,4,7,11],name:'Do maj7'},N=voiceRoot(ch,BG.pv);BG.pv=N;BG.cv=N;
  at(t,()=>{if(tok===BG.tok)showChord(ch.name,'fin de série',ch.pcs,c)});
  playN(N,t,.04,2.6,.6,g);BG.cad={g}}
-// T-spin sans ligne : l'accord en cours, une octave plus haut, en arpège léger
-function playSpin(c){const N0=BG.cv&&BG.cv.length?BG.cv:[60,64,67,71],pcs=[...new Set(N0.map(m=>m%12))];
+// T-spin sans ligne : l'accord en cours rejoué doucement, en arpège léger, dans le même registre
+function playSpin(c){const N=BG.cv&&BG.cv.length?BG.cv:[60,64,67,71],pcs=[...new Set(N.map(m=>m%12))];
  if(!ensureAudio()||P.mute)return lightKeys(pcs,c);
- const t=qt('tri').t,N=N0.map(m=>m+12).filter(m=>m<=96),a=.13/Math.sqrt(N.length);at(t,()=>lightKeys(pcs,c));
+ const t=qt('tri').t,a=.11/Math.sqrt(N.length);at(t,()=>lightKeys(pcs,c));
  N.forEach((m,i)=>ep(m,t+i*.045,a,1.2,i%2?.2:-.2))}
 const SEG=[...document.querySelectorAll('#segs i')];let meterV=-1;
 function renderMeter(){const h=S.he||0;if(Math.abs(h-meterV)<.01)return;meterV=h;SEG.forEach((s,i)=>s.style.setProperty('--f',Math.max(0,Math.min(1,h-i)).toFixed(3)))}

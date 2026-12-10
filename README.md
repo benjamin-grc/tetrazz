@@ -91,31 +91,35 @@ Sur écran tactile :
 
 Tous les sons sont synthétisés en direct avec la Web Audio API.
 
-- **Notes et accords** : une ligne seule joue une note au piano électrique. Chaque ligne effacée aussitôt après ajoute à l'accord, jusqu'à la 10e ligne d'affilée :
-  - 1 : la fondamentale ;
-  - 2 : la quinte ;
-  - 3 : la tierce et la septième ;
-  - 4 et 5 : l'accord de septième, puis complet ;
-  - 6 et 7 : la neuvième s'ajoute ;
-  - 8 et 9 : la treizième, ou la onzième sur les accords mineurs ;
-  - 10 : l'accord entier, jusqu'à la ♯11 sur les accords majeurs.
+- **Notes et accords** : une ligne seule joue une note au piano électrique. Chaque ligne effacée aussitôt après joue la note suivante de la gamme : la série monte degré par degré, et l'accord s'enrichit jusqu'à la 10e ligne d'affilée.
 
-  Les notes qui frottent dans la tonalité sont remplacées, par exemple la neuvième de Mi m. Les accords sont voicés en tierces et en quartes, sans grappe de secondes.
-- **Accord de référence** : chaque attaque a son accord.
+  | Ligne d'affilée | Ce que joue le piano | Avec des simples |
+  |---|---|---|
+  | 1 | une note | Do |
+  | 2 | la note suivante | Ré |
+  | 3 et 4 | l'accord sans quinte : fondamentale, tierce, septième | Mi m7, Fa maj7 |
+  | 5 | + la neuvième | Sol 9 |
+  | 6 | + la treizième | La m11 |
+  | 7 | + la quinte | Si ø11 |
+  | 8 à 10 | l'accord complet, avec la onzième | Do maj13, Ré m13, Mi m11 |
 
-  | Attaque | Accord |
+  Une extension qui frotterait, un demi-ton au-dessus d'une note de l'accord, est remplacée par la onzième ou laissée de côté. La ♭13 est toujours laissée de côté.
+- **Accord de référence** : chaque attaque a son accord, d'où part sa montée. Une ligne de la série joue l'accord de référence de son attaque, monté d'autant de degrés que la série compte de lignes avant elle : un double en 3e ligne part de La et joue Do.
+
+  | Attaque | Part de |
   |---|---|
-  | Simple | Do maj7 |
-  | Double | La m7 |
-  | Triple | Ré m7 |
-  | Quadruple | Sol 7 |
-  | T-spin mini | Mi m7 |
-  | T-spin simple | Fa maj7 |
-  | T-spin double | Mi♭ maj7 |
-  | T-spin triple | La♭ maj7 |
-  | Perfect clear | Do, l'accord entier d'un coup |
+  | Simple | Do |
+  | Double | La |
+  | Triple | Ré |
+  | Quadruple | Sol |
+  | T-spin mini | Mi |
+  | T-spin simple | Fa |
+  | T-spin double | Mi♭, dans la gamme de do mineur |
+  | T-spin triple | La♭, dans la gamme de do mineur |
+  | Perfect clear | Do maj13, l'accord complet d'un coup |
 
   Les accords sont définis dans `REF` et `STEPS`, dans `public/js/jeu.js`.
+- **Registre** : tout reste dans le médium. Les notes seules tournent autour du do du milieu. Dans les accords, la fondamentale est la note la plus grave, une octave plus bas, et rien ne monte au-dessus du fa aigu (Fa5). Voir `voiceRoot`.
 - **Jauge Série** : elle montre où en est la série de lignes, et se remplit à la 10e.
 - **Fin de série** : quand une série d'au moins trois lignes s'arrête, l'accord de Do se pose doucement.
 - **Conduite des voix** : chaque accord est placé au plus près du précédent, comme sous les doigts d'un pianiste.
