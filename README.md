@@ -104,21 +104,23 @@ Tous les sons sont synthétisés en direct avec la Web Audio API.
   | 8 à 10 | l'accord complet, avec la onzième | Do maj13, Ré m13, Mi m11 |
 
   Une extension qui frotterait, un demi-ton au-dessus d'une note de l'accord, est remplacée par la onzième ou laissée de côté. La ♭13 est toujours laissée de côté.
-- **Accord de référence** : chaque attaque a son accord, d'où part sa montée. Une ligne de la série joue l'accord de référence de son attaque, monté d'autant de degrés que la série compte de lignes avant elle : un double en 3e ligne part de La et joue Do.
+- **Accord de référence** : chaque attaque a son accord.
+  - Les petites attaques partent de lui pour monter la gamme. Une ligne de la série joue l'accord de référence de son attaque, monté d'autant de degrés que la série compte de lignes avant elle : un double en 3e ligne part de La et joue Do.
+  - Les grosses attaques jouent leur accord tel quel, complet, où qu'elles tombent dans la série. Il est frappé deux ou trois fois sur les croches swing, comme un « hit » de big band, la dernière frappe tenue. À l'écran, le plateau entier s'illumine, tremble en quelques rebonds, et le nom de l'attaque s'affiche en grand.
 
-  | Attaque | Part de |
+  | Attaque | Accord |
   |---|---|
-  | Simple | Do |
-  | Double | La |
-  | Triple | Ré |
-  | Quadruple | Sol |
-  | T-spin mini | Mi |
-  | T-spin simple | Fa |
-  | T-spin double | Mi♭, dans la gamme de do mineur |
-  | T-spin triple | La♭, dans la gamme de do mineur |
-  | Perfect clear | Do maj13, l'accord complet d'un coup |
+  | Simple | part de Do |
+  | Double | part de La |
+  | Triple | part de Ré |
+  | T-spin mini | part de Mi |
+  | T-spin simple | part de Fa |
+  | Quadruple | Sol 13, frappé deux fois |
+  | T-spin double | Mi♭ maj13 (gamme de do mineur), frappé deux fois |
+  | T-spin triple | La♭ maj13♯11 (gamme de do mineur), frappé trois fois |
+  | Perfect clear | Do maj13, frappé trois fois |
 
-  Les accords sont définis dans `REF` et `STEPS`, dans `public/js/jeu.js`.
+  Les accords sont définis dans `REF`, `STEPS` et `BIG`, dans `public/js/jeu.js`.
 - **Registre** : tout reste dans le médium. Les notes seules tournent autour du do du milieu. Dans les accords, la fondamentale est la note la plus grave, une octave plus bas, et rien ne monte au-dessus du fa aigu (Fa5). Voir `voiceRoot`.
 - **Jauge Série** : elle montre où en est la série de lignes, et se remplit à la 10e.
 - **Fin de série** : quand une série d'au moins trois lignes s'arrête, l'accord de Do se pose doucement.

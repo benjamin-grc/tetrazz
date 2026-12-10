@@ -98,13 +98,13 @@ function rotate(d){const p=S.cur;if(!p||S.phase!=='play'||p.t==='O')return false
 function down(soft){const p=S.cur;if(!p||!fits(p.t,p.r,p.x,p.y+1))return false;p.y++;S.last='drop';if(soft)S.score++;if(p.y>S.lowest){S.lowest=p.y;S.resets=0;S.lock=0}return true}
 function hard(){const p=S.cur;if(!p||S.phase!=='play')return;const y0=p.y;let n=0;while(fits(p.t,p.r,p.x,p.y+1)){p.y++;n++}if(n)S.last='drop';S.score+=2*n;slam(p,y0,n);lockPiece(true)}
 // chute instantanée : le clac des baguettes tout de suite (hors grille swing), une traînée et une petite secousse du plateau
-let trails=[],shakeAt=-1e9,shaking=false;
+let trails=[],shakeAt=-1e9,shaking=false,shakeAmp=3.5,shakeDur=110;
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 function slam(p,y0,n){
  const now=performance.now(),cols={};
  if(n>0){for(const [a,b] of ROT[p.t][p.r]){const x=p.x+a;cols[x]=Math.min(cols[x]??99,b)}
   trails.push({t:now,c:col[p.t],cols:Object.entries(cols).map(([x,b])=>[+x,y0+b,p.y+b])})}
- if(!calm.matches)shakeAt=now;
+ if(!calm.matches){shakeAt=now;shakeAmp=3.5;shakeDur=110}
  sticks(Math.min(1,.7+n/40))}
 function refill(){while(S.queue.length<7){const b=[...TYPES];for(let i=b.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[b[i],b[j]]=[b[j],b[i]]}S.queue.push(...b)}}
 function spawn(t){const x=3,y=TOP-2;if(!fits(t,0,x,y)){S.cur=null;gameOver();return}
@@ -138,14 +138,17 @@ function lockPiece(hardDropped){
   atk=atk>0?Math.floor(atk*(1+.25*S.combo)):Math.floor(Math.log1p(1.25*S.combo));if(pc0)atk+=10;S.atk=(S.atk||0)+atk}
  const c=col[p.t];
  if(!hardDropped)sticks(.4); // pièce posée par la gravité : un clac plus léger
- if(n){fx.push({rows:full.map(y=>y-TOP),t:performance.now(),c,a:Math.min(.9,.6+.06*Math.max(0,S.combo))});playClear(S.combo,attackKey(n,ts,pc0),c)}
+ const key=n?attackKey(n,ts,pc0):'',big=!!BIG[key];
+ if(n){fx.push({rows:full.map(y=>y-TOP),t:performance.now(),c,a:Math.min(.9,.6+.06*Math.max(0,S.combo)),big});playClear(S.combo,key,c)}
+ // grosse attaque : le plateau entier s'illumine et tremble plus fort
+ if(big&&!calm.matches){shakeAt=performance.now();shakeAmp=key==='tst'||key==='pc'?8:6.5;shakeDur=260}
  else{S.he=0;if(prevCombo>=2)cadence(c);else if(ts)playSpin(c)}
  showCombo(S.combo);
  const nm=['','Simple','Double','Triple','Quadruple'],L=[];
  if(ts)L.push((ts===2?'T-spin':'T-spin mini')+(n?' '+nm[n].toLowerCase():''));else if(n)L.push(nm[n]);
  if(b2b)L.push('B2B ×'+S.b2bN);
  if(pc0)L.push('Perfect clear');
- if(L.length&&!(L.length===1&&L[0]==='Simple'&&!atk))showAct(L,c,atk);
+ if(L.length&&!(L.length===1&&L[0]==='Simple'&&!atk))showAct(L,c,atk,big);
  if(S.mode==='sprint'&&S.lines>=40)return finish();
  S.canHold=true;next();
 }
@@ -258,15 +261,20 @@ function attackKey(n,ts,pc0){return pc0?'pc':ts===1?'mini':ts===2?['tss','tss','
 // (fondamentale, tierce, septième) deux fois, puis la neuvième, la treizième, la quinte, la onzième
 const STEPS=[['R'],['R'],['R','3','7'],['R','3','7'],['R','3','7','9'],['R','3','7','9','13'],['R','3','5','7','9','13'],['R','3','5','7','9','11','13'],['R','3','5','7','9','11','13'],['R','3','5','7','9','11','13']];
 const DEG_J={R:0,3:2,5:4,7:6,9:1,11:3,13:5}; // place du degré dans la gamme, au-dessus de la fondamentale
+// grosses attaques : elles jouent leur accord de référence tel quel, déjà riche, frappé deux ou trois fois
+// comme un « hit » de big band, quelle que soit leur place dans la série
+// lv : richesse minimale (ligne de STEPS) ; hits : nombre de frappes
+const BIG={quad:{lv:6,hits:2},tsd:{lv:7,hits:2},tst:{lv:9,hits:3},pc:{lv:9,hits:3}};
 function refChord(key,k){
- const [sc,d0]=REF[key],d=key==='pc'?0:d0+k,tone=x=>sc[(d+DEG_J[x])%7],r=tone('R');
+ const big=BIG[key],[sc,d0]=REF[key],d=big?d0:d0+k,lvl=big?Math.max(big.lv,Math.min(9,k)):Math.min(9,k);
+ const tone=x=>sc[(d+DEG_J[x])%7],r=tone('R');
  const iv=x=>(tone(x)-r+12)%12+(['9','11','13'].includes(x)?12:0);
  const core=['R','3','5','7'].map(tone);
  // une extension un demi-ton au-dessus d'une note de l'accord frotte : la onzième la remplace, ou rien
  // la ♭13 aussi est laissée de côté
  const avoid=x=>core.some(p=>(tone(x)-p+12)%12===1)||(x==='13'&&iv(x)===20);
  const degs=[];
- for(const x of STEPS[key==='pc'?9:Math.min(9,k)]){let y=x;if((y==='9'||y==='13')&&avoid(y))y='11';if(y==='11'&&avoid(y))continue;if(!degs.includes(y))degs.push(y)}
+ for(const x of STEPS[lvl]){let y=x;if((y==='9'||y==='13')&&avoid(y))y='11';if(y==='11'&&avoid(y))continue;if(!degs.includes(y))degs.push(y)}
  const q=iv('3')===4?(iv('7')===11?'maj':'dom'):iv('5')===6?'hd':'m',has=x=>degs.includes(x);
  let suf='';
  if(has('7')){const n9=has('9')&&iv('9')===14,n11=has('11')&&iv('11')===17,n13=has('13')&&iv('13')===21;
@@ -298,14 +306,20 @@ function voiceRoot(ch,prev,first){
   for(const m of opts[i]){cur.push(m);rec(i+1);cur.pop()}})(0);
  return[root,...(best||[])]}
 function playClear(combo,key,c){
- const step=key==='pc'?9:Math.min(9,Math.max(0,combo)),ch=refChord(key,Math.max(0,combo));
+ const big=BIG[key],step=Math.min(9,Math.max(0,combo)),ch=refChord(key,Math.max(0,combo));
  S.he=Math.min(5,(step+1)/2); // la jauge suit la série de lignes : pleine à la 10e
- const N=voiceRoot(ch,BG.pv,step===0);BG.pv=N;BG.cv=N;
- const k=1+step*.04,dur=1.4+step*.12;
- const ok=ensureAudio()&&!P.mute,t=ok?qt('sw').t:0;
- cancelCad(t);const tok=BG.tok,show=()=>{if(tok===BG.tok)showChord(ch.name,(step+1)+' / 10',ch.pcs,c)};
+ const N=voiceRoot(ch,BG.pv,step===0&&!big);BG.pv=N;BG.cv=N;
+ const ok=ensureAudio()&&!P.mute,q=ok?qt('sw'):{t:0,pos:0};const t=q.t;
+ cancelCad(t);const tok=BG.tok,show=()=>{if(tok===BG.tok)showChord(ch.name,big?REF_LABEL[key]:(step+1)+' / 10',ch.pcs,c)};
  if(!ok)return show();
- at(t,show);playN(N,t,key.startsWith('t')||key==='mini'?.04:.012,dur,k);
+ at(t,show);
+ if(!big)return playN(N,t,key.startsWith('t')||key==='mini'?.04:.012,1.4+step*.12,1+step*.04);
+ // « ta-taaa » : frappes sèches sur les croches swing, la dernière tenue ; les touches du piano clignotent à chaque frappe
+ const spb=60/bpm();let tt=t,pos=q.pos;
+ for(let h=0;h<big.hits;h++){const last=h===big.hits-1;
+  playN(N,tt,.006,last?3.2:.32,last?1.55:1.35);
+  if(h)at(tt,()=>{if(tok===BG.tok)lightKeys(ch.pcs,c)});
+  tt+=(pos===0?2:1)*spb/3;pos=pos===0?2:0}
 }
 // fin d'une série d'au moins 3 lignes : l'accord de Do se pose doucement, sans tension
 function cadence(c){
@@ -334,7 +348,7 @@ function showCombo(n){
  if(n>=1){comboEl.querySelector('b').textContent=n;comboEl.style.setProperty('--z',Math.min(1,n/8).toFixed(2));comboEl.classList.remove('bump','off');void comboEl.offsetWidth;comboEl.classList.add('bump');comboEl.hidden=false}
  else if(!comboEl.hidden)comboEl.classList.add('off');
  well.style.setProperty('--glow',n>=2?Math.min(4,n-1)+'px':'0px')}
-function showAct(L,c,atk){actEl.innerHTML=`<div>${esc(L[0])}</div>`+(atk>0?`<div class="atk">Attaque +${atk}</div>`:'')+L.slice(1).map(l=>`<div>${esc(l)}</div>`).join('');
+function showAct(L,c,atk,big){actEl.classList.toggle('big',!!big);actEl.innerHTML=`<div>${esc(L[0])}</div>`+(atk>0?`<div class="atk">Attaque +${atk}</div>`:'')+L.slice(1).map(l=>`<div>${esc(l)}</div>`).join('');
  actEl.style.setProperty('--c',c);actEl.classList.remove('on');void actEl.offsetWidth;actEl.classList.add('on')}
 function resetChord(){chordEl.classList.remove('bg');$('#chN').textContent='Do majeur';$('#chD').textContent='';actEl.classList.remove('on')}
 
@@ -375,8 +389,10 @@ function drawBoard(now){
    const Y=y0+(top-TOP)*c,gr=bx.createLinearGradient(0,Y,0,Y+h*c);gr.addColorStop(0,clear);gr.addColorStop(1,f.c);
    bx.globalAlpha=.35*k;bx.fillStyle=gr;bx.fillRect(x*c+c*.12,Y,c*.76,h*c)}}
  bx.globalAlpha=1;
- fx=fx.filter(f=>now-f.t<260);
- for(const f of fx){bx.globalAlpha=(1-(now-f.t)/260)*(f.a||.6);bx.fillStyle=f.c;for(const r of f.rows)bx.fillRect(0,y0+r*c,W*c,c)}
+ fx=fx.filter(f=>now-f.t<(f.big?520:260));
+ for(const f of fx){const age=now-f.t;
+  if(f.big){bx.globalAlpha=.3*Math.max(0,1-age/520);bx.fillStyle=f.c;bx.fillRect(0,y0,W*c,VIS*c)}
+  if(age<260){bx.globalAlpha=(1-age/260)*(f.a||.6);bx.fillStyle=f.c;for(const r of f.rows)bx.fillRect(0,y0+r*c,W*c,c)}}
  bx.globalAlpha=1}
 function prev(ctx,t,x,y,dim){const cs=ROT[t][0],xs=cs.map(q=>q[0]),ys=cs.map(q=>q[1]),mx=Math.min(...xs),my=Math.min(...ys),w=Math.max(...xs)-mx+1,h=Math.max(...ys)-my+1,ox=x+(4-w)*pc/2,oy=y+(2-h)*pc/2,g=pc>=16?2:1;
  for(const [a,b] of cs)sq(ctx,ox+(a-mx)*pc,oy+(b-my)*pc,pc,dim?col.dead:col[t],g)}
@@ -552,7 +568,8 @@ function frame(now){const dt=Math.min(50,Math.max(0,now-last));last=now;
  if(active){
   if(S.phase==='play'||S.phase==='ready')update(dt);
   bgTick();renderMeter();
-  const sk=now-shakeAt;if(sk<110){bc.style.transform=`translateY(${(3.5*(1-sk/110)).toFixed(2)}px)`;shaking=true}else if(shaking){bc.style.transform='';shaking=false}
+  // secousse amortie : une seule pour la chute instantanée, quelques rebonds pour une grosse attaque
+  const sk=now-shakeAt;if(sk<shakeDur){const u=sk/shakeDur;bc.style.transform=`translateY(${(shakeAmp*(1-u)*Math.cos(u*Math.PI*(shakeDur>150?3:0))).toFixed(2)}px)`;shaking=true}else if(shaking){bc.style.transform='';shaking=false}
   drawBoard(now);drawSide();if(now-lastSt>90){lastSt=now;renderStats()}
   if(S.mode==='zen'&&S.phase==='play'&&now-lastZen>15000){lastZen=now;zenSave()}}
  requestAnimationFrame(frame)}

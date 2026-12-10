@@ -207,6 +207,9 @@ a.nm:hover{text-decoration:underline}
 .act div:first-child::before{content:"";display:inline-block;width:.42em;height:.42em;background:var(--c);margin-right:.4em;vertical-align:.12em}
 .act .atk{font-size:18px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
 .act.on{animation:act 1.8s ease-out forwards}
+.act.big div:first-child{font-size:30px;color:var(--accent)}
+.act.big.on{animation:actbig 2.2s ease-out forwards}
+@keyframes actbig{0%{opacity:0;transform:scale(1.35)}10%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
 /* compteur de combo, à gauche du plateau ; grossit à chaque ligne en combo */
 .combo{position:absolute;top:4%;right:calc(100% + 28px);width:var(--side,180px);text-align:right;pointer-events:none;color:var(--accent);line-height:1}
 .combo span{display:block;font-size:14px;font-weight:700;letter-spacing:.02em;margin-bottom:2px}
@@ -306,4 +309,4 @@ h1{font-size:26px;margin:22px 0 12px}
 .card p{font-size:14px;margin-bottom:10px}
 .big{font-size:32px}
 }
-@media (prefers-reduced-motion:reduce){.act.on{animation-name:actf}@keyframes actf{0%,70%{opacity:1}100%{opacity:0}}.combo.bump b{animation:none}}
+@media (prefers-reduced-motion:reduce){.act.on,.act.big.on{animation-name:actf}@keyframes actf{0%,70%{opacity:1}100%{opacity:0}}.combo.bump b{animation:none}}
