@@ -1,62 +1,117 @@
--- Tetrazz : classement en ligne
+-- Tetrazz : comptes joueurs, parties et classements.
 -- À coller dans Supabase : SQL Editor, nouvelle requête, puis « Run ». On peut le relancer sans risque.
 
-create table if not exists public.scores (
-  id         uuid primary key default gen_random_uuid(),
+-- ─── Profils : un par compte, avec un pseudo unique ─────────────────────────────
+
+create table if not exists public.profiles (
+  id         uuid primary key references auth.users (id) on delete cascade,
+  username   text not null check (username ~ '^[A-Za-z0-9_-]{3,16}$'),
   created_at timestamptz not null default now(),
-  mode       text    not null check (mode in ('sprint', 'marathon')),
-  name       text    not null check (char_length(name) between 1 and 16 and name = btrim(name) and name !~ '[[:cntrl:]]'),
+  -- progression du mode Zen, qui n'a pas de fin
+  zen_level  integer not null default 1 check (zen_level between 1 and 100000),
+  zen_lines  integer not null default 0 check (zen_lines between 0 and 100000000),
+  zen_score  bigint  not null default 0 check (zen_score between 0 and 100000000000)
+);
+create unique index if not exists profiles_username_unique on public.profiles (lower(username));
+
+-- ─── Parties terminées (40 lignes et Blitz) ─────────────────────────────────────
+
+create table if not exists public.games (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  mode       text    not null check (mode in ('sprint', 'blitz')),
+  completed  boolean not null,          -- 40 lignes faites, ou 2 minutes de Blitz tenues
   score      integer not null default 0 check (score >= 0),
-  time_ms    integer not null check (time_ms between 1000 and 36000000),
+  time_ms    integer not null check (time_ms between 1000 and 3600000),
   lines      integer not null check (lines between 0 and 10000),
   pieces     integer not null check (pieces between 1 and 50000),
   attack     integer not null default 0 check (attack between 0 and 50000),
-  -- garde-fous contre les scores absurdes
-  constraint vitesse_humaine check (pieces::bigint * 1000 <= time_ms::bigint * 15),
+  -- garde-fous contre les valeurs impossibles
+  constraint vitesse_humaine  check (pieces::bigint * 1000 <= time_ms::bigint * 15),
   constraint score_atteignable check (score::bigint <= lines::bigint * 50000 + pieces::bigint * 100),
-  constraint sprint_complet check (mode <> 'sprint' or (lines >= 40 and pieces >= 100 and time_ms >= 10000))
+  constraint sprint_valide    check (mode <> 'sprint' or not completed or (lines >= 40 and pieces >= 100 and time_ms >= 10000)),
+  constraint blitz_valide     check (mode <> 'blitz' or (time_ms <= 121000 and (not completed or time_ms >= 119000)))
 );
+create index if not exists games_user_recent on public.games (user_id, created_at desc);
+create index if not exists games_mode_user  on public.games (mode, user_id) where completed;
 
-create index if not exists scores_mode_nom on public.scores (mode, lower(name));
-
--- un seul envoi toutes les 15 secondes par pseudo
-create or replace function public.scores_limite() returns trigger
+-- une partie enregistrée toutes les 5 secondes au plus par joueur
+create or replace function public.games_limite() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if exists (select 1 from public.scores s
-             where lower(s.name) = lower(new.name)
-               and s.created_at > now() - interval '15 seconds') then
-    raise exception 'Un seul envoi toutes les 15 secondes par pseudo';
+  if exists (select 1 from public.games g
+             where g.user_id = new.user_id and g.created_at > now() - interval '5 seconds') then
+    raise exception 'Trop de parties envoyées d''affilée';
   end if;
   return new;
 end $$;
+drop trigger if exists games_limite on public.games;
+create trigger games_limite before insert on public.games
+  for each row execute function public.games_limite();
 
-drop trigger if exists scores_limite on public.scores;
-create trigger scores_limite before insert on public.scores
-  for each row execute function public.scores_limite();
+-- ─── Droits : tout le monde lit, chacun n'écrit que ses propres lignes ─────────
 
--- tout le monde peut lire et ajouter, personne ne peut modifier ni effacer
--- (toi, tu peux toujours supprimer une ligne depuis le Table Editor)
-alter table public.scores enable row level security;
-drop policy if exists "Lecture publique" on public.scores;
-create policy "Lecture publique" on public.scores for select to anon, authenticated using (true);
-drop policy if exists "Ajout public" on public.scores;
-create policy "Ajout public" on public.scores for insert to anon, authenticated with check (true);
-grant select, insert on public.scores to anon, authenticated;
+alter table public.profiles enable row level security;
+alter table public.games    enable row level security;
 
--- meilleur résultat de chaque joueur, par mode
-create or replace view public.top_sprint with (security_invoker = true) as
-select name, score, time_ms, lines, pieces, attack, created_at from (
-  select distinct on (lower(name)) name, score, time_ms, lines, pieces, attack, created_at
-  from public.scores where mode = 'sprint'
-  order by lower(name), time_ms asc, created_at asc
-) meilleur;
+drop policy if exists "Profils publics"        on public.profiles;
+drop policy if exists "Créer son profil"       on public.profiles;
+drop policy if exists "Modifier son profil"    on public.profiles;
+create policy "Profils publics"     on public.profiles for select to anon, authenticated using (true);
+create policy "Créer son profil"    on public.profiles for insert to authenticated with check ((select auth.uid()) = id);
+create policy "Modifier son profil" on public.profiles for update to authenticated
+  using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
 
-create or replace view public.top_marathon with (security_invoker = true) as
-select name, score, time_ms, lines, pieces, attack, created_at from (
-  select distinct on (lower(name)) name, score, time_ms, lines, pieces, attack, created_at
-  from public.scores where mode = 'marathon'
-  order by lower(name), score desc, created_at asc
-) meilleur;
+drop policy if exists "Parties publiques"      on public.games;
+drop policy if exists "Ajouter ses parties"    on public.games;
+create policy "Parties publiques"   on public.games for select to anon, authenticated using (true);
+create policy "Ajouter ses parties" on public.games for insert to authenticated with check ((select auth.uid()) = user_id);
 
-grant select on public.top_sprint, public.top_marathon to anon, authenticated;
+revoke all on public.profiles, public.games from anon, authenticated;
+grant select on public.profiles, public.games to anon, authenticated;
+grant insert (id, username) on public.profiles to authenticated;
+grant update (username, zen_level, zen_lines, zen_score) on public.profiles to authenticated;
+grant insert (mode, completed, score, time_ms, lines, pieces, attack) on public.games to authenticated;
+
+-- ─── Classements : le meilleur résultat de chaque joueur ────────────────────────
+
+create or replace view public.leaderboard_sprint with (security_invoker = true) as
+select p.username, b.time_ms, b.pieces, b.attack, b.created_at
+from (
+  select distinct on (user_id) user_id, time_ms, pieces, attack, created_at
+  from public.games where mode = 'sprint' and completed
+  order by user_id, time_ms asc, created_at asc
+) b join public.profiles p on p.id = b.user_id;
+
+create or replace view public.leaderboard_blitz with (security_invoker = true) as
+select p.username, b.score, b.lines, b.pieces, b.time_ms, b.created_at
+from (
+  select distinct on (user_id) user_id, score, lines, pieces, time_ms, created_at
+  from public.games where mode = 'blitz' and completed
+  order by user_id, score desc, created_at asc
+) b join public.profiles p on p.id = b.user_id;
+
+-- statistiques d'un joueur, pour sa page de profil
+create or replace view public.player_stats with (security_invoker = true) as
+select user_id,
+       count(*)::integer                                              as games,
+       coalesce(sum(lines), 0)::bigint                                as lines,
+       coalesce(sum(pieces), 0)::bigint                               as pieces,
+       coalesce(sum(time_ms), 0)::bigint                              as time_ms,
+       min(time_ms) filter (where mode = 'sprint' and completed)      as best_sprint,
+       max(score)   filter (where mode = 'blitz' and completed)       as best_blitz,
+       count(*)     filter (where mode = 'sprint' and completed)::integer as sprints_done,
+       count(*)     filter (where mode = 'blitz' and completed)::integer  as blitz_done
+from public.games group by user_id;
+
+grant select on public.leaderboard_sprint, public.leaderboard_blitz, public.player_stats to anon, authenticated;
+
+-- ─── Supprimer son compte (et toutes ses parties) ───────────────────────────────
+
+create or replace function public.delete_my_account() returns void
+language sql security definer set search_path = '' as $$
+  delete from auth.users where id = (select auth.uid());
+$$;
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

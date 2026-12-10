@@ -1,0 +1,8 @@
+<!-- Modèle d'e-mail de connexion Tetrazz.
+     À coller dans Supabase, Authentication → Emails, dans les modèles « Magic link » et « Confirm signup ».
+     Objet conseillé : Ton code Tetrazz -->
+<h2>Ton code de connexion</h2>
+<p>Entre ce code sur Tetrazz :</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+<p>Ou clique sur ce lien : <a href="{{ .ConfirmationURL }}">me connecter à Tetrazz</a></p>
+<p>Le code expire dans une heure. Si tu n’as rien demandé, ignore simplement cet e-mail.</p>

@@ -1,24 +1,37 @@
 # Tetrazz
 
-Un jeu de blocs jazz avec la maniabilité des jeux compétitifs modernes. Chaque ligne effacée joue un accord en do majeur. Plus l'attaque est forte, plus l'accord est riche, et sa couleur passe aux lignes suivantes.
+Un jeu de blocs avec la maniabilité des jeux compétitifs modernes. Chaque ligne effacée joue un accord en do majeur. Plus l'attaque est forte, plus l'accord est riche, et sa couleur passe aux lignes suivantes.
 
-Le jeu tient dans quatre fichiers statiques, sans dépendance ni étape de compilation. Il tourne dans n'importe quel navigateur récent, au clavier ou au doigt. Il est hébergé sur Cloudflare, et le classement en ligne est sur Supabase.
+Le site est statique, sans étape de compilation, et hébergé sur Cloudflare. Les comptes joueurs, les parties et le classement sont stockés sur Supabase.
 
-## Jouer en local
+## Le site
 
-Ouvre `public/index.html` dans un navigateur. Sans configuration, les records restent sur l'appareil.
+| Adresse | Page |
+|---|---|
+| `/` | Accueil : les trois modes, tes records, le haut du classement, la musique et les touches |
+| `/classement` | Classement 40 lignes et Blitz, avec le meilleur résultat de chaque joueur |
+| `/40-lignes`, `/blitz`, `/zen` | Le jeu |
+| `/profil` | Connexion, choix du pseudo, records, statistiques, dernières parties, réglages, suppression du compte |
+| `/joueur/<pseudo>` | Profil public d'un joueur |
+
+Le design est sobre : police Ubuntu, angles droits partout, couleurs des pièces comme seuls accents. Il suit le thème clair ou sombre de l'appareil.
+
+## Les modes
+
+- **40 lignes** : efface 40 lignes le plus vite possible. La gravité est fixe.
+- **Blitz** : deux minutes pour marquer le plus de points. Le niveau monte toutes les 8 lignes, et il accélère la chute et multiplie le score.
+- **Zen** : ni chrono ni fin. Si la pile déborde, elle s'efface et la partie continue. La partie est gardée sur l'appareil et reprend où tu l'as laissée. Le niveau atteint est aussi enregistré dans le profil.
 
 ## Le jeu
 
-- **Modes** : Marathon (le niveau monte toutes les 10 lignes) et 40 lignes (au chrono).
 - **Maniabilité** :
   - rotation SRS avec rotation à 180° ;
   - tirage par sac de 7, réserve, 5 pièces d'aperçu et pièce fantôme ;
   - délai de verrouillage de 500 ms, que les mouvements relancent jusqu'à 15 fois ;
-  - DAS, ARR et vitesse de chute douce réglables ;
+  - DAS, ARR et vitesse de chute douce réglables dans le profil ;
   - touches réassignables.
 - **Score** : barème officiel, avec T-spin, T-spin mini, back-to-back, combos et perfect clear.
-- **Statistiques** : attaque totale, APM et PPS.
+- **Statistiques** : attaque, APM et PPS.
 
 ### Attaque
 
@@ -41,7 +54,7 @@ Ouvre `public/index.html` dans un navigateur. Sans configuration, les records re
 | Rotation anti-horaire | Ctrl, ou W sur un clavier AZERTY (Z en QWERTY) |
 | Rotation 180° | Q sur un clavier AZERTY (A en QWERTY) |
 | Réserve | C ou Maj |
-| Recommencer, pause, son | R, Échap, M |
+| Commencer, recommencer, pause, son | Entrée, R, Échap, M |
 
 Sur écran tactile :
 - glisse pour déplacer la pièce ;
@@ -52,66 +65,87 @@ Sur écran tactile :
 
 Tous les sons sont synthétisés en direct avec la Web Audio API.
 
-- **Accords** : chaque ligne joue un accord au piano électrique. Sa richesse suit la jauge « Couleur », de l'accord de deux notes à la treizième, avec un accord altéré sur le V. L'attaque la remplit, et elle s'estompe d'un cran toutes les 3 secondes.
+- **Accords** : chaque ligne joue un accord au piano électrique. Sa richesse suit la jauge « Couleur », de l'accord de deux notes à la treizième, avec un accord altéré sur le V. L'attaque remplit la jauge, et elle perd un cran toutes les 3 secondes.
 - **Grille** : en combo, les accords descendent le cycle des quintes : I, IV, viiø, iii, vi, ii, V.
 - **Conduite des voix** : chaque accord est placé au plus près du précédent, comme sous les doigts d'un pianiste.
-- **Cadence** : quand un combo s'arrête, la phrase se résout sur Do. Après un combo court, c'est un V–I. À partir de 4 lignes, c'est un ii–V–I, avec une substitution tritonique quand la couleur est haute.
-- **Swing** : tout est calé sur la grille swing, à 150 BPM, plus 5 BPM par niveau en marathon. Les accords tombent sur la croche swing suivante, la batterie sur le triolet suivant.
-- **Batterie** : chaque pièce posée joue la ride, le charleston ou les balais selon l'endroit de la mesure où elle tombe. Une grosse attaque déclenche une cymbale crash.
+- **Cadence** : quand un combo s'arrête, la phrase se résout sur Do. C'est un V–I après un combo court, et un ii–V–I à partir de 4 lignes, avec une substitution tritonique quand la couleur est haute.
+- **Swing** : tout est calé sur une grille swing à 150 BPM, qui accélère avec le niveau en Blitz. Les accords tombent sur la croche swing suivante, la batterie sur le triolet suivant.
+- **Batterie** : chaque pièce posée joue la ride, le charleston ou les balais, selon l'endroit de la mesure où elle tombe. Une grosse attaque déclenche la cymbale crash.
 - **Arpèges** : après une combinaison, le piano part parfois en arpèges.
 
 ## Structure
 
 ```
-public/            le site publié
-  index.html
+public/                 le site publié
+  index.html            les pages (une seule page HTML, adresses gérées par site.js)
   style.css
-  tetrazz.js       moteur, harmonie, son, interface, classement
-  config.js        réglages du classement (réécrit au déploiement)
-scripts/
-  config.mjs       écrit public/config.js à partir des variables de build
-supabase/
-  schema.sql       base du classement en ligne
-wrangler.jsonc     configuration Cloudflare
+  js/jeu.js             le jeu : moteur, maniabilité, harmonie, son, rendu
+  js/site.js            le site : navigation, accueil, classement, comptes, profils
+  vendor/supabase.js    client Supabase 2.119.0, copié tel quel (licence MIT à côté)
+  config.js             réglages Supabase, réécrit au déploiement
+scripts/config.mjs      écrit public/config.js à partir des variables de build
+supabase/schema.sql     tables, règles d'accès, vues de classement, suppression de compte
+supabase/email-code.html  modèle d'e-mail avec le code de connexion
+wrangler.jsonc          configuration Cloudflare
 ```
+
+## Lancer en local
+
+```
+npx wrangler dev
+```
+
+Le site s'ouvre sur http://localhost:8787. Ouvrir `index.html` directement ne marche pas, parce que les pages ont de vraies adresses. Sans réglages Supabase, le jeu marche sans comptes : records et réglages restent sur l'appareil.
+
+Pour tester les comptes en local, lance `SUPABASE_URL=… SUPABASE_PUBLISHABLE_KEY=… node scripts/config.mjs` avant `wrangler dev`. Ne committe pas le `public/config.js` rempli ainsi.
 
 ## Mettre en ligne avec Cloudflare
 
-Cloudflare sert le dossier `public/` comme site statique, avec Workers et ses fichiers statiques. Les requêtes vers ces fichiers sont gratuites et illimitées. Le dépôt GitHub peut rester privé.
+Cloudflare sert `public/` comme site statique. Les requêtes vers ces fichiers sont gratuites et illimitées, et le dépôt GitHub peut rester privé.
 
-1. Dans le tableau de bord Cloudflare, ouvre **Workers & Pages**, clique sur **Create application**, puis choisis **GitHub**.
-2. Autorise l'application Cloudflare sur GitHub. Tu peux lui donner accès à ce seul dépôt.
-3. Choisis le dépôt `tetrazz`, puis règle le projet :
-   - **Nom du projet** : `tetrazz`, le même que dans `wrangler.jsonc`, sinon le build échoue ;
+1. Dans le tableau de bord Cloudflare, ouvre **Workers & Pages**, clique sur **Create application**, puis choisis **GitHub**. Autorise l'application Cloudflare sur ce dépôt.
+2. Règle le projet :
+   - **Nom** : `tetrazz`, le même que dans `wrangler.jsonc`, sinon le build échoue ;
    - **Build command** : `node scripts/config.mjs` ;
    - **Deploy command** : `npx wrangler deploy`, la valeur par défaut.
-4. Clique sur **Save and Deploy**. Le jeu est servi à l'adresse `tetrazz.<ton-sous-domaine>.workers.dev`. Tu peux ensuite y brancher ton propre nom de domaine.
+3. Clique sur **Save and Deploy**. Le site est servi sur `tetrazz.<ton-sous-domaine>.workers.dev`, et tu peux y brancher ton propre domaine. Ensuite, chaque push sur `main` le redéploie.
 
-Ensuite, chaque push sur `main` redéploie le jeu.
+## Comptes et classement avec Supabase
 
-## Classement en ligne avec Supabase
+### 1. La base
 
-Le classement garde le meilleur temps aux 40 lignes et le meilleur score marathon de chaque pseudo.
+Crée un projet sur [supabase.com](https://supabase.com). Dans **SQL Editor**, colle `supabase/schema.sql` et clique sur **Run**. Le script peut être relancé sans risque.
 
-1. Crée un projet gratuit sur [supabase.com](https://supabase.com).
-2. Dans **SQL Editor**, colle le contenu de `supabase/schema.sql`, puis clique sur **Run**. Le script peut être relancé sans risque.
-3. Dans les réglages du projet, copie l'URL du projet (`https://xxxx.supabase.co`) et la clé **publishable** (`sb_publishable_…`). La clé secrète ne doit jamais se retrouver dans le jeu, et le build la refuse.
-4. Dans Cloudflare, ouvre le Worker `tetrazz`, puis **Settings → Build**. Dans **Variables and secrets**, la partie des variables de build, ajoute :
-   - `SUPABASE_URL`
-   - `SUPABASE_PUBLISHABLE_KEY`
+Les règles d'accès sont les suivantes :
+- tout le monde peut lire les profils, les parties et le classement ;
+- un joueur connecté peut seulement créer et renommer son propre profil, et ajouter ses propres parties ;
+- personne ne peut modifier ni effacer une partie, sauf en supprimant son compte, ce qui efface tout ;
+- la base refuse les valeurs impossibles : plus de 15 pièces par seconde, 40 lignes en moins de 10 secondes, un Blitz de plus de deux minutes, un score hors de portée, plus d'une partie toutes les 5 secondes.
 
-   Ce ne sont pas des variables d'exécution : le script de build les lit pour écrire `config.js`.
-5. Relance un déploiement, en poussant un commit ou depuis l'onglet **Deployments**. Quand le bouton **Classement** apparaît dans le menu du jeu, la connexion fonctionne.
+### 2. La connexion par code e-mail
 
-La clé publishable est faite pour être visible dans le navigateur. Ce sont les règles de `schema.sql` qui protègent la base : tout le monde peut lire et ajouter des scores, personne ne peut les modifier ni les effacer.
+Les joueurs se connectent sans mot de passe : ils reçoivent un code à 6 chiffres. Le lien contenu dans le même e-mail marche aussi.
 
-### Modération et limites
+1. Dans **Authentication → Emails**, remplace les modèles **Magic link** et **Confirm signup** par le contenu de `supabase/email-code.html`. C'est ce qui fait apparaître le code dans l'e-mail.
+2. Dans **Authentication → URL Configuration** :
+   - mets l'adresse du site dans **Site URL**, par exemple `https://tetrazz.<ton-sous-domaine>.workers.dev` ;
+   - ajoute `https://<ton-site>/profil` aux **Redirect URLs**.
+3. **Envoi des e-mails** : le service d'e-mail intégré de Supabase n'envoie qu'aux membres de ton équipe Supabase, et 2 e-mails par heure au plus. Pour ouvrir les comptes au public, il faut brancher un vrai service d'envoi dans **Authentication → Emails → SMTP Settings**, comme Resend, Brevo ou Postmark. Une adresse d'expédition sur ton propre domaine est préférable.
 
-- **Modérer** : un score se supprime dans Supabase, depuis **Table Editor**, table `scores`.
-- **Triche** : le jeu tourne dans le navigateur, donc un faux score reste possible. La base refuse les valeurs impossibles :
-  - plus de 15 pièces par seconde ;
-  - 40 lignes en moins de 10 secondes ;
-  - un score hors de portée ;
-  - plus d'un envoi par pseudo toutes les 15 secondes.
-- **Pseudos** : ils ne sont pas réservés.
-- **Mise en pause** : un projet Supabase gratuit se met en pause après environ une semaine sans activité. **Resume project**, dans le tableau de bord, le relance avec ses données.
+### 3. Les variables de build
+
+Dans Cloudflare, ouvre le Worker `tetrazz`, puis **Settings → Build → Variables and secrets**. Ajoute :
+- `SUPABASE_URL` : l'URL du projet, `https://xxxx.supabase.co` ;
+- `SUPABASE_PUBLISHABLE_KEY` : la clé publishable, `sb_publishable_…`. Le build refuse les clés secrètes ;
+- `SUPABASE_PROVIDERS`, en option : des boutons de connexion en plus, parmi `discord`, `google` et `github`, séparés par des virgules. Chaque fournisseur doit aussi être activé dans Supabase, dans **Authentication → Sign In / Providers**.
+
+Relance un déploiement. Quand le bouton **Connexion** apparaît dans la barre de navigation, les comptes sont actifs.
+
+### Avant d'ouvrir au public
+
+Les comptes stockent une adresse e-mail. Une page qui explique ce qui est conservé et comment supprimer son compte est donc nécessaire, au titre du RGPD. La suppression du compte existe déjà dans le profil.
+
+### Limites connues
+
+- **Triche** : le jeu tourne dans le navigateur, donc un faux score crédible reste possible. Il se supprime à la main dans **Table Editor**, table `games`.
+- **Mise en pause** : un projet Supabase gratuit se met en pause après environ une semaine sans activité. **Resume project** le relance avec ses données.

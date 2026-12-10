@@ -1,5 +1,5 @@
-// Tetrazz : moteur de jeu, harmonie, son et classement en ligne.
-// Le bloc { } garde toutes les variables hors de la portée globale.
+// Tetrazz : le jeu (moteur, maniabilité, harmonie, son, rendu).
+// Le bloc { } garde tout hors de la portée globale ; le site parle au jeu par window.TZGame.
 {
 const $=s=>document.querySelector(s);
 const W=10,H=40,VIS=20,TOP=H-VIS,TYPES='IJLOSTZ';
@@ -47,7 +47,7 @@ function voiceLead(ch,prev){
   for(const m of opts[i]){if(cur.length&&Math.max(m,...cur)-Math.min(m,...cur)>24)continue;cur.push(m);rec(i+1);cur.pop()}})(0);
  return best||[60,64,67]}
 
-let P={das:133,arr:17,sdf:20,vol:70,drum:45,bg:0,mute:false,keys:JSON.parse(JSON.stringify(DEF)),labels:{},lastMode:'marathon'};
+let P={das:133,arr:17,sdf:20,vol:70,drum:45,bg:0,mute:false,keys:JSON.parse(JSON.stringify(DEF)),labels:{}};
 try{const s=JSON.parse(localStorage.getItem('tetrazz-p')||'null');if(s)P={...P,...s,keys:{...JSON.parse(JSON.stringify(DEF)),...(s.keys||{})},labels:s.labels||{}}}catch(e){}
 const saveP=()=>{try{localStorage.setItem('tetrazz-p',JSON.stringify(P))}catch(e){}};
 if(!P.bass0){P.bg=0;P.bass0=true;saveP()} // walking bass retirée : coupée une fois pour toutes, le curseur peut la remettre
@@ -57,7 +57,8 @@ const saveBest=()=>{try{localStorage.setItem('tetrazz-best',JSON.stringify(BEST)
 
 const game=$('#game'),stage=$('#stage'),well=$('#well'),bc=$('#cBoard'),hc=$('#cHold'),nc=$('#cNext');
 const bx=bc.getContext('2d'),hx=hc.getContext('2d'),nx=nc.getContext('2d');
-const ov=$('#ov'),actEl=$('#act'),countEl=$('#count'),statsEl=$('#stats'),sheet=$('#sheet'),keysEl=$('#keys');
+const ov=$('#ov'),actEl=$('#act'),countEl=$('#count'),statsEl=$('#stats'),keysEl=$('#keys');
+const BLITZ=120000; // durée du Blitz, en ms
 const WK=[...document.querySelectorAll('.wk')],BK=[...document.querySelectorAll('.bk')];
 const chordEl=document.querySelector('.chord');
 const KEYPC={0:WK[0],2:WK[1],4:WK[2],5:WK[3],7:WK[4],9:WK[5],11:WK[6],1:BK[0],3:BK[1],6:BK[2],8:BK[3],10:BK[4]};
@@ -77,7 +78,7 @@ try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readCol
 /* ---------- état ---------- */
 const emptyBoard=()=>Array.from({length:H},()=>Array(W).fill(0));
 function fresh(mode){return{mode,phase:'play',board:emptyBoard(),queue:[],cur:null,hold:null,canHold:true,score:0,lines:0,level:1,combo:-1,b2b:false,b2bN:0,atk:0,he:0,pieces:0,time:0,grav:0,lock:0,resets:0,lowest:0,last:'',kick:-1,ready:0,cnt:0,rec:false,prev:''}}
-function demo(){const s=fresh(P.lastMode||'marathon');s.phase='menu';
+function demo(mode){const s=fresh(mode);s.phase='start';
  ['..SS..OO..','.SS...OO..','OOZZTTTOO.','OOJZZTTOO.','OOJJJTTTL.','OOIIIILLL.'].forEach((r,i)=>[...r].forEach((ch,x)=>{s.board[34+i][x]=ch==='.'?0:ch}));
  s.cur={t:'I',r:1,x:7,y:32};s.queue=['T','S','L','J','O','Z','I'];s.hold='T';return s}
 
@@ -101,7 +102,8 @@ function doHold(){if(!S.canHold||!S.cur||S.phase!=='play')return;const t=S.cur.t
 function tspin(p){if(p.t!=='T'||S.last!=='rot')return 0;const b=S.board,f=(x,y)=>x<0||x>=W||y>=H||!!b[y][x];
  const C=[[0,0],[2,0],[2,2],[0,2]].map(([a,c])=>f(p.x+a,p.y+c));if(C.filter(Boolean).length<3)return 0;
  const fr=[[0,1],[1,2],[2,3],[3,0]][p.r];return (C[fr[0]]&&C[fr[1]])||S.kick===4?2:1}
-const gRate=()=>{const lv=S.mode==='sprint'?1:Math.min(S.level,20);return 1/(Math.pow(.8-(lv-1)*.007,lv-1)*1000)};
+// gravité : fixe en 40 lignes et en Zen, croissante en Blitz
+const gRate=()=>{const lv=S.mode==='blitz'?Math.min(S.level,20):1;return 1/(Math.pow(.8-(lv-1)*.007,lv-1)*1000)};
 
 function lockPiece(hardDropped){
  const p=S.cur;if(!p)return;
@@ -117,7 +119,7 @@ function lockPiece(hardDropped){
  else S.combo=-1;
  pts*=lv;if(S.combo>0)pts+=50*S.combo*lv;if(pc0)pts+=[0,800,1200,1800,2000][n]*lv;
  S.score+=Math.round(pts);S.lines+=n;
- if(S.mode==='marathon')S.level=Math.min(30,1+Math.floor(S.lines/10));
+ if(S.mode==='blitz')S.level=Math.min(20,1+Math.floor(S.lines/8));else if(S.mode==='zen')S.level=1+Math.floor(S.lines/10);
  // attaque façon moderne : lignes envoyées à l'adversaire
  let atk=0;
  if(n){atk=ts===2?[0,2,4,6][n]:ts===1?[0,0,1,1][n]:[0,0,1,2,4][n];if(b2b)atk++;
@@ -135,8 +137,6 @@ function lockPiece(hardDropped){
  if(S.mode==='sprint'&&S.lines>=40)return finish();
  S.canHold=true;next();
 }
-function gameOver(){S.phase='over';S.cur=null;cancelCad();if(S.mode==='marathon'&&S.score>(BEST.marathon||0)){BEST.marathon=S.score;S.rec=true;saveBest()}sfx('over');overlay('over')}
-function finish(){S.phase='done';S.cur=null;S.rec=!BEST.sprint||S.time<BEST.sprint;if(S.rec){BEST.sprint=S.time;saveBest()}sfx('fin');overlay('done')}
 
 /* ---------- maniabilité : DAS / ARR / chute douce ---------- */
 const held={l:0,r:0,soft:false};let seq=0,dir=0,das=0,arrAcc=0;
@@ -149,6 +149,7 @@ function update(dt){
   if(k>0&&k!==S.cnt){S.cnt=k;countEl.textContent=k;countEl.hidden=false;sfx('count')}
   if(S.ready<=0){S.phase='play';countEl.hidden=true;next()}return}
  S.time+=dt;
+ if(S.mode==='blitz'&&S.time>=BLITZ){S.time=BLITZ;S.cur=null;return finish()}
  S.he=Math.max(S.b2b?Math.min(2,S.he||0):0,(S.he||0)-dt/3000); // la couleur s'estompe d'un cran toutes les 3 s
  shift(dt);if(S.phase!=='play'||!S.cur)return;
  const g=gRate();
@@ -229,7 +230,7 @@ function drumLock(hd,atk){if(!AC||P.mute||!NOISE)return;
 function qdrum(k,acc){if(!AC||P.mute)return;drum(k,acc,qt('tri').t)}
 /* ---------- fond : contrebasse discrète, arpèges de piano après les combinaisons ---------- */
 const BG={on:false,next:0,n:0,beat:0,pos:0,arp:0,ai:0,ad:1,big:false,ld:0,tok:0,pv:null,cv:null,cad:null};
-const bpm=()=>S.mode==='marathon'?Math.min(230,150+5*(S.level-1)):150;
+const bpm=()=>S.mode==='blitz'?Math.min(230,150+5*(S.level-1)):150;
 const nextPos=p=>p===0?4:(p+1)%7; // I → vi → ii → V → I, ou le cycle des quintes après un combo
 const at=(t,fn)=>setTimeout(fn,Math.max(0,(t-AC.currentTime)*1000));
 const pcOf=m=>((m%12)+12)%12;
@@ -310,7 +311,8 @@ function renderMeter(){const h=S.he||0;if(Math.abs(h-meterV)<.01)return;meterV=h
 function sfx(k){if(!AC||P.mute)return;const t=AC.currentTime+.01;
  if(k==='count')qdrum('hat');
  else if(k==='fin'){drum('crash');playV(voicing(0,5),t+.35,.07,3.4)}
- else if(k==='over'){playV(voicing(1,3),t,.02,1.4);playV(voicing(4,5),t+.6,.02,2.4);drum('brush',true)}}
+ else if(k==='over'){playV(voicing(1,3),t,.02,1.4);playV(voicing(4,5),t+.6,.02,2.4);drum('brush',true)}
+ else if(k==='zen'){drum('brush',true);playV(voicing(0,3),t+.05,.06,2.6)}}
 function lightKeys(pcs,c){for(const p of pcs){const k=KEYPC[p];if(!k)continue;k.style.setProperty('--c',c);k.classList.add('on');clearTimeout(k._t);k._t=setTimeout(()=>k.classList.remove('on'),110)}}
 function showAct(L,c,atk){actEl.innerHTML=`<div>${esc(L[0])}</div>`+(atk>0?`<div class="atk">Attaque +${atk}</div>`:'')+L.slice(1).map(l=>`<div>${esc(l)}</div>`).join('');
  actEl.style.setProperty('--c',c);actEl.classList.remove('on');void actEl.offsetWidth;actEl.classList.add('on')}
@@ -355,46 +357,98 @@ function drawSide(){hx.clearRect(0,0,4*pc,2*pc);if(S.hold)prev(hx,S.hold,0,0,!S.
  nx.clearRect(0,0,14*pc,14*pc);const n=horiz?3:5;for(let i=0;i<n;i++){const t=S.queue[i];if(t)prev(nx,t,horiz?i*5*pc:0,horiz?0:i*3*pc,false)}}
 let stCache='';
 function renderStats(){
- const spr=S.mode==='sprint',rec=BEST.sprint?fmtT(BEST.sprint):'—';
- const atk=S.atk||0;
- const it=S.phase==='menu'?[['Record 40 lignes',rec,1,1],['Meilleur marathon',BEST.marathon?fmtN(BEST.marathon):'—',1,0]]
-  :spr?[['Temps',fmtT(S.time),1,1],['Lignes',Math.min(S.lines,40)+' / 40',0,1],['PPS',ppsOf(),0,0],['Attaque',atk,0,0],['APM',apmOf(),0,0],['Record',rec,0,0]]
-  :[['Score',fmtN(S.score),1,1],['Lignes',S.lines,0,0],['Niveau',S.level,0,0],['Attaque',atk,0,1],['APM',apmOf(),0,0],['PPS',ppsOf(),0,0],['Temps',fmtT(S.time),0,0]];
+ const m=S.mode,atk=S.atk||0;let it;
+ if(m==='sprint')it=[['Temps',fmtT(S.time),1,1],['Lignes',Math.min(S.lines,40)+' / 40',0,1],['PPS',ppsOf(),0,0],['Attaque',atk,0,0],['APM',apmOf(),0,0],['Record',BEST.sprint?fmtT(BEST.sprint):'—',0,0]];
+ else if(m==='blitz')it=[['Temps restant',fmtT(Math.max(0,BLITZ-S.time)),1,1],['Score',fmtN(S.score),0,1],['Lignes',S.lines,0,0],['Niveau',S.level,0,0],['PPS',ppsOf(),0,0],['Record',BEST.blitz?fmtN(BEST.blitz):'—',0,0]];
+ else it=[['Score',fmtN(S.score),1,1],['Lignes',fmtN(S.lines),0,1],['Niveau',S.level,0,0],['PPS',ppsOf(),0,0],['Attaque',fmtN(atk),0,0],['Temps',fmtT(S.time),0,0]];
  const h=it.map(([l,v,b,p])=>`<div class="st${b?' big':''}${p?' p':''}"><span>${l}</span><b>${v}</b></div>`).join('');
  if(h!==stCache){stCache=h;statsEl.innerHTML=h}}
 
-/* ---------- interface ---------- */
-function hdr(){$('#modeL').textContent=S.phase==='menu'?'':S.mode==='sprint'?'40 lignes':'Marathon';
- const b=$('#bPause');b.disabled=!['play','ready','pause'].includes(S.phase);b.textContent=S.phase==='pause'?'Reprendre':'Pause'}
+/* ---------- Zen : progression gardée sur l'appareil ---------- */
+const ZK='tetrazz-zen';
+function zenLoad(){try{const z=JSON.parse(localStorage.getItem(ZK)||'null');return z&&Array.isArray(z.board)&&z.board.length===H?z:null}catch(e){return null}}
+function zenSave(){
+ if(!S||S.mode!=='zen'||S.phase==='start'||!S.pieces)return;
+ const z={board:S.board,queue:S.queue,hold:S.hold,score:S.score,lines:S.lines,level:S.level,pieces:S.pieces,time:Math.round(S.time),atk:S.atk||0};
+ try{localStorage.setItem(ZK,JSON.stringify(z))}catch(e){}
+ try{API.onZen&&API.onZen({level:S.level,lines:S.lines,score:Math.round(S.score)})}catch(e){}}
+// la pile déborde : en Zen, elle s'efface et la partie continue
+function zenClear(){
+ S.board=emptyBoard();S.cur=null;S.combo=-1;S.b2b=false;S.b2bN=0;S.canHold=true;
+ fx.push({rows:[...Array(VIS).keys()],t:performance.now(),c:col.dead});
+ showAct(['Pile effacée'],col.ink,0);sfx('zen');zenSave();next()}
+
+/* ---------- fin de partie ---------- */
+function gameOver(){if(S.mode==='zen')return zenClear();S.phase='over';S.cur=null;cancelCad();sfx('over');result(false)}
+function finish(){S.phase='done';S.cur=null;sfx('fin');result(true)}
+function result(done){
+ const m=S.mode;let rec=false;
+ if(done&&m==='sprint'&&(!BEST.sprint||S.time<BEST.sprint)){BEST.sprint=Math.round(S.time);rec=true}
+ if(done&&m==='blitz'&&S.score>(BEST.blitz||0)){BEST.blitz=Math.round(S.score);rec=true}
+ if(rec)saveBest();S.rec=rec;
+ overlay(done?'done':'over');
+ const r={mode:m,completed:done,score:Math.round(S.score),time_ms:Math.round(m==='blitz'?Math.min(S.time,BLITZ):S.time),lines:S.lines,pieces:S.pieces,attack:S.atk||0,record:rec};
+ try{API.onResult&&API.onResult(r)}catch(e){}}
+
+/* ---------- interface du jeu ---------- */
+const MODES={
+ sprint:{name:'40 lignes',rule:'Efface 40 lignes le plus vite possible. Le chrono part avec la première pièce.'},
+ blitz:{name:'Blitz',rule:'Deux minutes pour marquer le plus de points. La vitesse monte toutes les 8 lignes.'},
+ zen:{name:'Zen',rule:'Pas de chrono et pas de fin. Si la pile déborde, elle s’efface, et ta partie reprend là où tu l’as laissée.'}};
+let active=false;
+function hdr(){
+ const z=S.mode==='zen';$('#playTitle').textContent=MODES[S.mode].name;
+ const b=$('#bPause');b.disabled=!['play','ready','pause'].includes(S.phase);b.textContent=S.phase==='pause'?'Reprendre':'Pause';
+ const r=$('#bRestart');r.textContent=z?'Vider la pile':'Recommencer';r.disabled=z&&!['play','pause'].includes(S.phase)}
 function overlay(k){
  hdr();if(!k||k==='play'||k==='ready'){ov.hidden=true;return}
- const touch=matchMedia('(pointer:coarse)').matches,spr=S.mode==='sprint',lbB=ONLINE?'<button type="button" data-go="lb">Classement</button>':'',again=`<div class="modes"><button type="button" class="pri" data-go="restart">Rejouer</button>${lbB}<button type="button" data-go="menu">Menu</button></div>`,pubZ=`<div id="pubZ">${pubHTML()}</div>`;
+ const m=S.mode,M=MODES[m],touch=matchMedia('(pointer:coarse)').matches;
+ const keys=touch?'Glisse pour déplacer, touche à gauche ou à droite du plateau pour tourner, lance vers le bas pour poser, vers le haut pour réserver.'
+  :`Entrée pour commencer, ${esc(kl(P.keys.restart[0]||'KeyR'))} pour recommencer, ${esc(kl(P.keys.pause[0]||'Escape'))} pour la pause. Touches et maniabilité dans ton profil.`;
+ const again=`<div class="modes"><button type="button" class="pri" data-go="restart">Rejouer</button><button type="button" data-go="lb">Classement</button></div>`;
+ const res=(l,v)=>`<div><dt>${l}</dt><dd>${v}</dd></div>`;
  let h='';
- if(k==='menu')h=`<h1>Tetrazz</h1><p>Chaque ligne joue un accord jazz en do majeur. Plus l’attaque est forte, plus l’accord est riche, et sa couleur se prolonge sur les lignes suivantes.</p>
-  <div class="modes"><button type="button" data-go="marathon" class="${P.lastMode!=='sprint'?'pri':''}">Marathon</button><button type="button" data-go="sprint" class="${P.lastMode==='sprint'?'pri':''}">40 lignes</button>${lbB}</div>
-  <p class="small">${touch?'Glisse pour déplacer, touche à gauche ou à droite pour tourner, lance vers le bas pour poser, vers le haut pour réserver.':`Entrée pour jouer, ${esc(kl(P.keys.restart[0]||'KeyR'))} pour recommencer à tout moment. Touches, DAS et ARR dans Réglages.`}</p>`;
- else if(k==='pause')h=`<h2>Pause</h2><div class="modes"><button type="button" class="pri" data-go="resume">Reprendre</button><button type="button" data-go="restart">Recommencer</button><button type="button" data-go="menu">Menu</button></div>`;
- else if(k==='over'&&spr)h=`<h2>Partie terminée</h2><div class="big">${S.lines} / 40</div><p class="small">lignes avant que la pile déborde</p><div style="height:14px"></div>${again}`;
- else if(k==='over')h=`<h2>Partie terminée</h2><div class="big">${fmtN(S.score)}</div><p class="small">${S.rec?'Nouveau meilleur score':'Meilleur score '+fmtN(BEST.marathon||0)}</p>
-  <dl class="res"><div><dt>Lignes</dt><dd>${S.lines}</dd></div><div><dt>Niveau</dt><dd>${S.level}</dd></div><div><dt>Attaque</dt><dd>${S.atk||0}</dd></div><div><dt>APM</dt><dd>${apmOf()}</dd></div><div><dt>Temps</dt><dd>${fmtT(S.time)}</dd></div><div><dt>PPS</dt><dd>${ppsOf()}</dd></div></dl>${S.score>0?pubZ:''}${again}`;
- else if(k==='done')h=`<h2>40 lignes</h2><div class="big">${fmtT(S.time)}</div><p class="small">${S.rec?'Nouveau record':'Record '+fmtT(BEST.sprint)}</p>
-  <dl class="res"><div><dt>Pièces</dt><dd>${S.pieces}</dd></div><div><dt>PPS</dt><dd>${ppsOf()}</dd></div><div><dt>Attaque</dt><dd>${S.atk||0}</dd></div><div><dt>APM</dt><dd>${apmOf()}</dd></div></dl>${pubZ}${again}`;
+ if(k==='start'){
+  const z=m==='zen'?zenLoad():null;
+  const best=m==='sprint'?(BEST.sprint?'Ton record : '+fmtT(BEST.sprint):''):m==='blitz'?(BEST.blitz?'Ton record : '+fmtN(BEST.blitz)+' points':''):z?`Partie en cours : niveau ${z.level}, ${fmtN(z.lines)} lignes, ${fmtN(z.score)} points`:'';
+  h=`<h1>${M.name}</h1><p>${M.rule}</p>${best?`<p class="best">${esc(best)}</p>`:''}
+  <div class="modes"><button type="button" class="pri" data-go="start">${z?'Reprendre':'Commencer'}</button>${z?'<button type="button" data-go="fresh">Repartir de zéro</button>':''}</div>
+  <p class="small">${keys}</p>`}
+ else if(k==='pause')h=`<h2>Pause</h2><div class="modes"><button type="button" class="pri" data-go="resume">Reprendre</button>${m==='zen'?'':'<button type="button" data-go="restart">Recommencer</button>'}<button type="button" data-go="home">Quitter</button></div>`;
+ else if(k==='over'&&m==='sprint')h=`<h2>Partie terminée</h2><div class="big">${S.lines} / 40</div><p class="small">lignes avant que la pile déborde</p><div id="resOnline"></div>${again}`;
+ else if(k==='over')h=`<h2>Partie terminée</h2><div class="big">${fmtN(S.score)}</div><p class="small">La pile a débordé avant la fin des deux minutes.</p>
+  <dl class="res">${res('Lignes',S.lines)}${res('Niveau',S.level)}${res('Temps',fmtT(S.time))}</dl><div id="resOnline"></div>${again}`;
+ else if(k==='done'&&m==='sprint')h=`<h2>40 lignes</h2><div class="big">${fmtT(S.time)}</div><p class="small">${S.rec?'Nouveau record':'Record '+fmtT(BEST.sprint)}</p>
+  <dl class="res">${res('Pièces',S.pieces)}${res('PPS',ppsOf())}${res('Attaque',S.atk||0)}${res('APM',apmOf())}</dl><div id="resOnline"></div>${again}`;
+ else if(k==='done')h=`<h2>Blitz</h2><div class="big">${fmtN(S.score)}</div><p class="small">${S.rec?'Nouveau record':'Record '+fmtN(BEST.blitz||0)}</p>
+  <dl class="res">${res('Lignes',S.lines)}${res('Niveau',S.level)}${res('PPS',ppsOf())}${res('Attaque',S.atk||0)}</dl><div id="resOnline"></div>${again}`;
  ov.innerHTML=`<div class="card">${h}</div>`;ov.hidden=false}
-function play(mode){ensureAudio();P.lastMode=mode;saveP();S=fresh(mode);S.phase='ready';S.ready=1200;refill();fx=[];resetChord();bgReset();if(AC&&!P.mute){BG.on=true;BG.next=AC.currentTime+.03}overlay(null);stCache=''}
-function toMenu(){S=demo();countEl.hidden=true;resetChord();overlay('menu');stCache=''}
+function start(mode,fresh0){
+ ensureAudio();if(S&&S.mode==='zen')zenSave();
+ S=fresh(mode);
+ if(mode==='zen'){
+  if(fresh0){try{localStorage.removeItem(ZK)}catch(e){}}
+  else{const z=zenLoad()||ZSEED;if(z){
+   S.board=Array.isArray(z.board)&&z.board.length===H?z.board.map(r=>Array.isArray(r)&&r.length===W?r.map(v=>TYPES.includes(v)?v:0):Array(W).fill(0)):emptyBoard();
+   S.queue=Array.isArray(z.queue)?z.queue.filter(t=>TYPES.includes(t)):[];S.hold=TYPES.includes(z.hold)?z.hold:null;
+   for(const f of ['score','lines','pieces','time','atk'])S[f]=Math.max(0,+z[f]||0);S.level=Math.max(1,+z.level||1)}}}
+ S.phase='ready';S.ready=1200;refill();fx=[];resetChord();bgReset();if(AC&&!P.mute){BG.on=true;BG.next=AC.currentTime+.03}overlay(null);stCache=''}
+function restart(){if(S.mode==='zen'){if(S.phase==='pause'){S.phase='play';overlay(null)}if(S.phase==='play')zenClear();return}start(S.mode)}
 function togglePause(){
- if(S.phase==='play'||S.phase==='ready'){S.prev=S.phase;S.phase='pause';held.soft=false;overlay('pause')}
+ if(S.phase==='play'||S.phase==='ready'){S.prev=S.phase;S.phase='pause';held.soft=false;zenSave();overlay('pause')}
  else if(S.phase==='pause'){S.phase=S.prev||'play';overlay(null)}}
 ov.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
- if(g==='marathon'||g==='sprint')play(g);else if(g==='resume')togglePause();else if(g==='restart')play(S.mode);else if(g==='menu')toMenu();else if(g==='lb')openLB(S.mode||P.lastMode)});
-ov.addEventListener('submit',e=>{e.preventDefault();const i=$('#pubN');if(i)publish(i.value)});
+ if(g==='start')start(S.mode);else if(g==='fresh')start('zen',true);else if(g==='resume')togglePause();else if(g==='restart')restart();
+ else if(g==='home')nav('/');else if(g==='lb')nav('/classement?mode='+(S.mode==='blitz'?'blitz':'sprint'))});
+const nav=p=>{try{API.onNav?API.onNav(p):location.assign(p)}catch(e){}};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTimeout(()=>b.blur())});
 $('#bPause').addEventListener('click',togglePause);
+$('#bRestart').addEventListener('click',restart);
 function muteUI(){const b=$('#bMute');b.setAttribute('aria-pressed',P.mute?'true':'false');b.textContent=P.mute?'Muet':'Son'}
 function toggleMute(){P.mute=!P.mute;if(master)master.gain.value=P.mute?0:1;saveP();muteUI()}
 $('#bMute').addEventListener('click',()=>{ensureAudio();toggleMute()});
 
-/* ---------- réglages & touches ---------- */
+/* ---------- réglages & touches (page profil) ---------- */
 const AZ=/^fr(-(fr|be|lu|mc))?$/i.test(navigator.language||''),AZM={KeyQ:'A',KeyA:'Q',KeyW:'Z',KeyZ:'W'};
 const NAMED={ArrowLeft:'←',ArrowRight:'→',ArrowDown:'↓',ArrowUp:'↑',Space:'Espace',ShiftLeft:'Maj',ShiftRight:'Maj droite',ControlLeft:'Ctrl',ControlRight:'Ctrl droite',AltLeft:'Alt',AltRight:'Alt Gr',Escape:'Échap',Enter:'Entrée',Tab:'Tab',Backspace:'Retour'};
 let LM=null;
@@ -406,80 +460,22 @@ keysEl.addEventListener('click',e=>{const b=e.target.closest('[data-bind]');if(!
 $('#bDef').addEventListener('click',()=>{P.keys=JSON.parse(JSON.stringify(DEF));P.labels={};saveP();renderKeys()});
 const SL={das:['sDas','oDas',v=>v+' ms'],arr:['sArr','oArr',v=>v+' ms'],sdf:['sSdf','oSdf',v=>v>=41?'instantanée':v+'×'],vol:['sVol','oVol',v=>v+' %'],drum:['sDrum','oDrum',v=>v+' %']};
 for(const k in SL){const [i,o,f]=SL[k];$('#'+i).addEventListener('input',e=>{P[k]=+e.target.value;$('#'+o).textContent=f(P[k]);
- if(k==='vol'&&bus)bus.gain.value=P.vol/100;if(k==='bg'&&fBus)fBus.gain.value=P.bg/100;if(k==='drum'&&dBus){dBus.gain.value=P.drum/100;const n=performance.now();if(n-(SL.t||0)>220){SL.t=n;drum('ride',true)}}saveP()})}
+ if(k==='vol'&&bus)bus.gain.value=P.vol/100;if(k==='drum'&&dBus){dBus.gain.value=P.drum/100;const n=performance.now();if(n-(SL.t||0)>220){SL.t=n;drum('ride',true)}}saveP()})}
 function settingsUI(){for(const k in SL){const [i,o,f]=SL[k];$('#'+i).value=P[k];$('#'+o).textContent=f(P[k])}renderKeys();muteUI()}
-function openSheet(){if(S.phase==='play'||S.phase==='ready')togglePause();binding=null;settingsUI();sheet.hidden=false}
-function closeSheet(){sheet.hidden=true;binding=null;if(S.phase==='menu')overlay('menu')}
-$('#bSet').addEventListener('click',openSheet);$('#bClose').addEventListener('click',closeSheet);
-sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
-
-/* ---------- classement en ligne (Supabase, configuré dans config.js) ---------- */
-const CFG=window.TETRAZZ||{},ONLINE=!!(CFG.supabaseUrl&&CFG.supabaseKey&&/^https:\/\//.test(CFG.supabaseUrl));
-const API=ONLINE?String(CFG.supabaseUrl).replace(/\/+$/,'')+'/rest/v1/':'';
-const lbSheet=$('#lbSheet'),lbBody=$('#lbBody');
-const LB={mode:'sprint',rows:{},total:{},st:{}};
-const ord=n=>n===1?'1er':n+'ᵉ';
-async function api(path,opt){opt=opt||{};const c=new AbortController(),tm=setTimeout(()=>c.abort(),10000);
- try{const r=await fetch(API+path,{method:opt.method||'GET',body:opt.body,signal:c.signal,headers:{apikey:CFG.supabaseKey,'Content-Type':'application/json',...(opt.headers||{})}});
-  if(!r.ok)throw new Error('HTTP '+r.status);return r}finally{clearTimeout(tm)}}
-async function loadLB(mode){
- LB.st[mode]='load';renderLB();
- try{const order=mode==='sprint'?'time_ms.asc,created_at.asc':'score.desc,created_at.asc';
-  const r=await api(`top_${mode}?select=name,score,time_ms,lines,pieces,attack&order=${order}&limit=100`,{headers:{Prefer:'count=exact'}});
-  const rows=await r.json(),m=/\/(\d+)/.exec(r.headers.get('content-range')||'');
-  LB.rows[mode]=Array.isArray(rows)?rows:[];LB.total[mode]=m?+m[1]:null;LB.st[mode]='ok'}
- catch(e){LB.st[mode]='err'}
- renderLB()}
-function renderLB(){
- for(const b of lbSheet.querySelectorAll('[data-lb]'))b.setAttribute('aria-selected',b.dataset.lb===LB.mode?'true':'false');
- const mode=LB.mode,st=LB.st[mode],rows=LB.rows[mode],spr=mode==='sprint',me=String(P.name||'').toLowerCase();
- if(!rows&&st!=='err'){lbBody.innerHTML='<p class="lbmsg">Chargement…</p>';return}
- if(!rows){lbBody.innerHTML='<p class="lbmsg">Classement indisponible pour l’instant. Réessaie dans un moment.</p>';return}
- if(!rows.length){lbBody.innerHTML=`<p class="lbmsg">${spr?'Personne n’a encore fini les 40 lignes. À toi.':'Aucun score pour l’instant. À toi.'}</p>`;return}
- const row=(r,i)=>{const pps=r.time_ms>0?(r.pieces/(r.time_ms/1000)).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
-  return `<tr class="${String(r.name).toLowerCase()===me?'me':''}"><td class="n">${i+1}</td><td class="p">${esc(r.name)}</td><td class="v">${esc(spr?fmtT(+r.time_ms||0):fmtN(+r.score||0))}</td><td class="x">${esc(spr?pps:String(+r.lines||0))}</td></tr>`};
- const top=rows.slice(0,20).map(row),mi=me?rows.findIndex(r=>String(r.name).toLowerCase()===me):-1;
- if(mi>=20)top.push('<tr class="gap"><td colspan="4">…</td></tr>',row(rows[mi],mi));
- const tot=LB.total[mode];
- lbBody.innerHTML=`<div class="lbwrap"><table class="lb"><thead><tr><th class="n">#</th><th class="p">Joueur</th><th class="v">${spr?'Temps':'Score'}</th><th class="x">${spr?'PPS':'Lignes'}</th></tr></thead><tbody>${top.join('')}</tbody></table></div>`+
-  `<p class="lbmsg">${tot?esc(tot)+(tot>1?' joueurs classés':' joueur classé'):''}${st==='load'?(tot?' · ':'')+'mise à jour…':''}${st==='err'?' · mise à jour impossible':''}</p>`}
-function openLB(mode){if(!ONLINE)return;if(S.phase==='play'||S.phase==='ready')togglePause();LB.mode=mode==='marathon'?'marathon':'sprint';lbSheet.hidden=false;loadLB(LB.mode);setTimeout(()=>$('#lbClose').focus())}
-function closeLB(){lbSheet.hidden=true}
-lbSheet.addEventListener('click',e=>{if(e.target===lbSheet)return closeLB();const t=e.target.closest('[data-lb]');if(t){LB.mode=t.dataset.lb;loadLB(LB.mode)}});
-$('#lbClose').addEventListener('click',closeLB);$('#lbRef').addEventListener('click',()=>loadLB(LB.mode));
-function pubHTML(){
- if(!ONLINE)return'';
- if(S.pub==='ok')return`<p class="pubmsg ok">${esc(S.pubMsg||'Publié.')}</p>`;
- const busy=S.pub==='send';
- return`<form class="pub" novalidate><input id="pubN" maxlength="16" placeholder="Ton pseudo" aria-label="Pseudo pour le classement" autocomplete="nickname" spellcheck="false" value="${esc(P.name||'')}"${busy?' disabled':''}><button type="submit"${busy?' disabled':''}>${busy?'Envoi…':'Publier'}</button></form>`+
-  `<p class="pubmsg">${esc(S.pub==='err'?S.pubMsg:S.pub==='short'?'Choisis un pseudo de 1 à 16 caractères.':'Publie ton '+(S.mode==='sprint'?'temps':'score')+' dans le classement en ligne.')}</p>`}
-function renderPub(){const z=$('#pubZ');if(z)z.innerHTML=pubHTML()}
-async function publish(raw){
- if(!ONLINE||S.pub==='send'||S.pub==='ok')return;
- const name=String(raw||'').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,'').replace(/\s+/g,' ').trim().slice(0,16);
- if(!name){S.pub='short';return renderPub()}
- P.name=name;saveP();S.pub='send';renderPub();
- const mode=S.mode,body={mode,name,score:Math.round(S.score),time_ms:Math.round(S.time),lines:S.lines,pieces:S.pieces,attack:S.atk||0};
- try{await api('scores',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(body)})}
- catch(e){S.pub='err';S.pubMsg='Envoi impossible pour l’instant. Réessaie dans un moment.';return renderPub()}
- await loadLB(mode);
- const rows=LB.rows[mode]||[],i=rows.findIndex(r=>String(r.name).toLowerCase()===name.toLowerCase()),tot=LB.total[mode];
- S.pub='ok';S.pubMsg=i>=0?`Publié. Ton meilleur ${mode==='sprint'?'temps':'score'} est ${ord(i+1)}${tot?' sur '+tot+' joueur'+(tot>1?'s':''):''}.`:'Publié.';
- renderPub()}
 
 /* ---------- clavier ---------- */
 addEventListener('keydown',e=>{
- if(binding){e.preventDefault();const c=e.code;for(const a in P.keys)P.keys[a]=P.keys[a].filter(x=>x!==c);P.keys[binding]=[c];
-  if(e.key&&e.key.length===1&&e.key!==' ')P.labels[c]=e.key.toUpperCase();binding=null;saveP();renderKeys();return}
+ if(binding){e.preventDefault();const c=e.code;
+  if(c!=='Escape'){for(const a in P.keys)P.keys[a]=P.keys[a].filter(x=>x!==c);P.keys[binding]=[c];if(e.key&&e.key.length===1&&e.key!==' ')P.labels[c]=e.key.toUpperCase();saveP()}
+  binding=null;renderKeys();return}
  if(e.key&&e.key.length===1&&e.key!==' ')seen[e.code]=e.key.toUpperCase();
+ if(!active||e.ctrlKey&&e.code!=='ControlLeft'&&e.code!=='ControlRight'||e.metaKey||e.altKey)return;
+ const tg=e.target&&e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;
  ensureAudio();
- if(!sheet.hidden){if(e.code==='Escape'){e.preventDefault();closeSheet()}return}
- if(!lbSheet.hidden){if(e.code==='Escape'){e.preventDefault();closeLB()}return}
- if(e.target&&e.target.tagName==='INPUT')return; // saisie du pseudo
  const a=actOf(e.code);
  if(!a){
   if(e.code==='KeyM'&&!e.repeat){toggleMute();return}
-  if(e.code==='Enter'&&!e.repeat&&!(e.target&&e.target.closest&&e.target.closest('button'))&&['menu','over','done'].includes(S.phase)){e.preventDefault();play(S.phase==='menu'?P.lastMode:S.mode)}
+  if(e.code==='Enter'&&!e.repeat&&!(e.target&&e.target.closest&&e.target.closest('button,a'))&&['start','over','done'].includes(S.phase)){e.preventDefault();start(S.mode)}
   return}
  e.preventDefault();if(e.repeat)return;
  const on=S.phase==='play';
@@ -492,7 +488,7 @@ addEventListener('keydown',e=>{
   case'ccw':if(on)rotate(-1);break;
   case'r180':if(on)rotate(2);break;
   case'hold':if(on)doHold();break;
-  case'restart':if(S.phase!=='menu')play(S.mode);break;
+  case'restart':if(S.phase!=='start')restart();break;
   case'pause':togglePause();break;
  }
 });
@@ -501,8 +497,9 @@ addEventListener('keyup',e=>{const a=actOf(e.code);
  else if(a==='right'){held.r=0;if(dir>0){dir=held.l?-1:0;das=0;arrAcc=0}}
  else if(a==='soft')held.soft=false});
 addEventListener('blur',()=>{held.l=held.r=0;held.soft=false;dir=0});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(S.phase==='play'||S.phase==='ready'))togglePause()});
-addEventListener('pointerdown',()=>ensureAudio(),{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(S.phase==='play'||S.phase==='ready')togglePause();else zenSave()}});
+addEventListener('pagehide',()=>zenSave());
+addEventListener('pointerdown',()=>{if(active)ensureAudio()},{passive:true});
 
 /* ---------- tactile ---------- */
 let tp=null;
@@ -520,19 +517,32 @@ well.addEventListener('pointerup',e=>{if(!tp||e.pointerId!==tp.id)return;const t
 well.addEventListener('pointercancel',()=>{tp=null});
 
 /* ---------- boucle ---------- */
-let last=0,lastSt=0;
+let last=0,lastSt=0,lastZen=0;
 function frame(now){const dt=Math.min(50,Math.max(0,now-last));last=now;
- if(S.phase==='play'||S.phase==='ready')update(dt);
- bgTick();renderMeter();
- drawBoard(now);drawSide();if(now-lastSt>90){lastSt=now;renderStats()}
+ if(active){
+  if(S.phase==='play'||S.phase==='ready')update(dt);
+  bgTick();renderMeter();
+  drawBoard(now);drawSide();if(now-lastSt>90){lastSt=now;renderStats()}
+  if(S.mode==='zen'&&S.phase==='play'&&now-lastZen>15000){lastZen=now;zenSave()}}
  requestAnimationFrame(frame)}
-function boot(d){
- d=d||{};if(d.P)P={...P,...d.P};
- if(d.S&&d.S.board){S=d.S;if(S.phase==='play'||S.phase==='ready'){S.prev=S.phase;S.phase='pause'}}else S=demo();
- readColors();settingsUI();renderStats();layout();
- const ro=new ResizeObserver(()=>layout());ro.observe(game);
- overlay(S.phase);
- requestAnimationFrame(t=>{last=t;requestAnimationFrame(frame)});
-}
-boot({});
+
+/* ---------- interface publique pour le site ---------- */
+let ZSEED=null;
+const API={
+ onResult:null,onZen:null,onNav:null,
+ // entre dans un mode : plateau d'accueil et carte de départ
+ enter(mode){if(!MODES[mode])mode='sprint';if(S&&S.mode==='zen')zenSave();active=true;S=demo(mode);countEl.hidden=true;resetChord();overlay('start');stCache='';renderStats();layout()},
+ // quitte la page de jeu : la partie en cours est abandonnée (le Zen est sauvegardé)
+ leave(){if(!active)return;zenSave();active=false;held.l=held.r=0;held.soft=false;dir=0;if(S&&S.phase!=='start'){S.phase='start';cancelCad()}BG.on=false},
+ best(){return{sprint:BEST.sprint||null,blitz:BEST.blitz||null,zen:zenLoad()}},
+ // progression Zen d'un compte, utilisée si cet appareil n'en a pas
+ zenSeed(z){if(z&&!zenLoad()&&(z.lines>0||z.score>0))ZSEED={board:null,level:z.level,lines:z.lines,score:z.score}},
+ // touches actuelles, pour la page d'accueil
+ keys(){return ACTS.map(([a,l])=>[l,(P.keys[a]||[]).map(kl).join(' / ')||'—'])},
+ modes:MODES};
+window.TZGame=API;
+
+readColors();settingsUI();S=demo('sprint');
+const ro=new ResizeObserver(()=>{if(active)layout()});ro.observe(game);
+requestAnimationFrame(t=>{last=t;requestAnimationFrame(frame)});
 }
