@@ -85,12 +85,30 @@ from (
 ) b join public.profiles p on p.id = b.user_id;
 
 create or replace view public.leaderboard_blitz with (security_invoker = true) as
-select p.username, b.score, b.lines, b.pieces, b.time_ms, b.created_at
+select p.username, b.score, b.lines, b.pieces, b.time_ms, b.created_at,
+       -- record 40 lignes du joueur, qui donne son titre et la couleur de son pseudo
+       (select min(s.time_ms) from public.games s where s.user_id = b.user_id and s.mode = 'sprint' and s.completed) as best_sprint
 from (
   select distinct on (user_id) user_id, score, lines, pieces, time_ms, created_at
   from public.games where mode = 'blitz' and completed
   order by user_id, score desc, created_at asc
 ) b join public.profiles p on p.id = b.user_id;
+
+-- dernières parties terminées, pour la page d'accueil
+create or replace view public.recent_games with (security_invoker = true) as
+select p.username, g.mode, g.score, g.time_ms, g.lines, g.pieces, g.created_at,
+       (select min(s.time_ms) from public.games s where s.user_id = g.user_id and s.mode = 'sprint' and s.completed) as best_sprint
+from public.games g join public.profiles p on p.id = g.user_id
+where g.completed
+order by g.created_at desc
+limit 20;
+
+-- chiffres du site, pour la page d'accueil
+create or replace view public.site_stats with (security_invoker = true) as
+select (select count(*) from public.profiles)::integer        as players,
+       (select count(*) from public.games)::integer           as games,
+       (select coalesce(sum(lines), 0) from public.games)::bigint  as lines,
+       (select coalesce(sum(pieces), 0) from public.games)::bigint as pieces;
 
 -- statistiques d'un joueur, pour sa page de profil
 create or replace view public.player_stats with (security_invoker = true) as
@@ -105,7 +123,8 @@ select user_id,
        count(*)     filter (where mode = 'blitz' and completed)::integer  as blitz_done
 from public.games group by user_id;
 
-grant select on public.leaderboard_sprint, public.leaderboard_blitz, public.player_stats to anon, authenticated;
+grant select on public.leaderboard_sprint, public.leaderboard_blitz, public.player_stats,
+                public.recent_games, public.site_stats to anon, authenticated;
 
 -- ─── Supprimer son compte (et toutes ses parties) ───────────────────────────────
 

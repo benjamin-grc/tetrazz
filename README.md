@@ -14,7 +14,32 @@ Le site est statique, sans étape de compilation, et hébergé sur Cloudflare. L
 | `/profil` | Connexion, choix du pseudo, records, statistiques, dernières parties, réglages, suppression du compte |
 | `/joueur/<pseudo>` | Profil public d'un joueur |
 
-Le design est sobre : police Ubuntu, angles droits partout, couleurs des pièces comme seuls accents. Il suit le thème clair ou sombre de l'appareil.
+Le design est celui d'un site de communauté classique, dans l'esprit de Mathraining :
+- une barre grise pleine largeur ;
+- des panneaux encadrés à en-tête bleu clair ;
+- des tableaux compacts ;
+- des pseudos colorés selon le titre du joueur.
+
+La police est Ubuntu, sans aucun arrondi. Le thème suit l'appareil, et le lien en pied de page permet de forcer le thème clair ou le thème sombre.
+
+## Les titres
+
+Le record aux 40 lignes donne au joueur un titre et la couleur de son pseudo, partout sur le site.
+
+| Titre | Record 40 lignes |
+|---|---|
+| Novice | aucun, ou 3:00 et plus |
+| Débutant | sous 3:00 |
+| Initié | sous 2:15 |
+| Compétent | sous 1:45 |
+| Qualifié | sous 1:20 |
+| Expérimenté | sous 1:05 |
+| Chevronné | sous 0:55 |
+| Expert | sous 0:45 |
+| Maître | sous 0:35 |
+| Grand Maître | sous 0:25 |
+
+Les seuils sont dans la constante `TITLES` de `public/js/site.js`.
 
 ## Les modes
 

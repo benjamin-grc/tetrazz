@@ -4,13 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tetrazz</title>
-<meta name="description" content="Jeu de blocs aux réflexes de compétition, où chaque ligne effacée joue un accord de jazz. 40 lignes, Blitz, Zen et classement en ligne.">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 2'%3E%3Cpath fill='%239b5de5' d='M1 0h1v1h1v1H0V1h1z'/%3E%3C/svg%3E">
+<meta name="description" content="Le jeu de blocs où chaque ligne effacée joue un accord de jazz. 40 lignes, Blitz, Zen, comptes joueurs et classement.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 2'%3E%3Cpath fill='%232f6fb5' d='M1 0h1v1h1v1H0V1h1z'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('tetrazz-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 <script src="/config.js"></script>
 <script src="/vendor/supabase.js" defer></script>
@@ -18,20 +17,18 @@
 <script src="/js/site.js" defer></script>
 </head>
 <body>
-<noscript><p class="page">Tetrazz a besoin de JavaScript.</p></noscript>
+<noscript><p class="container">Tetrazz a besoin de JavaScript.</p></noscript>
 
-<header class="nav">
-  <div class="nav-in">
-    <a class="logo" href="/" data-link>Tetrazz</a>
-    <nav class="links nav-main" aria-label="Navigation principale">
+<header class="navbar">
+  <div class="container nav-in">
+    <a class="brand" href="/" data-link>Tetr<span>azz</span></a>
+    <nav class="nav-links" aria-label="Navigation principale">
       <a href="/classement" data-link data-nav="classement">Classement</a>
-    </nav>
-    <nav class="links nav-modes" aria-label="Modes de jeu">
       <a href="/40-lignes" data-link data-nav="sprint">40 lignes</a>
       <a href="/blitz" data-link data-nav="blitz">Blitz</a>
       <a href="/zen" data-link data-nav="zen">Zen</a>
+      <a href="/profil" data-link data-nav="profil" id="navMe"><span id="navName">Connexion</span></a>
     </nav>
-    <a class="nav-me" href="/profil" data-link data-nav="profil" id="navMe"><span class="av" id="navAv" hidden></span><span id="navName">Connexion</span></a>
   </div>
 </header>
 
@@ -39,77 +36,94 @@
 
   <!-- Accueil -->
   <section class="view" id="v-home" hidden>
-    <div class="page">
-      <div class="hero">
-        <div class="hero-txt">
-          <h1>Tetrazz</h1>
-          <p class="lead">Un jeu de blocs aux réflexes de compétition, où chaque ligne effacée joue un accord de jazz. Plus ton attaque est forte, plus l’harmonie s’enrichit.</p>
+    <div class="container page">
+      <div class="hero-box">
+        <div class="hero-top">
+          <div class="hero-logo">
+            <div class="brand xl" aria-hidden="true">Tetr<span>azz</span></div>
+            <div id="heroArt" aria-hidden="true"></div>
+          </div>
+          <table class="site-stats" id="siteStats" hidden>
+            <tr><td id="ssPlayers">—</td><td>joueurs classés</td></tr>
+            <tr><td id="ssGames">—</td><td>parties terminées</td></tr>
+            <tr><td id="ssLines">—</td><td>lignes effacées</td></tr>
+            <tr><td id="ssPieces">—</td><td>pièces posées</td></tr>
+          </table>
         </div>
-        <div class="hero-art" id="heroArt" aria-hidden="true"></div>
+        <h3 class="tagline">Le jeu de blocs où chaque ligne effacée joue un accord de jazz</h3>
       </div>
 
-      <div class="mode-grid">
-        <a class="mode-card" href="/40-lignes" data-link>
-          <span class="glyph" data-piece="I"></span>
-          <h2>40 lignes</h2>
-          <p>Efface 40 lignes le plus vite possible.</p>
-          <dl><dt>Ton record</dt><dd id="hbSprint">—</dd></dl>
-          <span class="go">Jouer</span>
-        </a>
-        <a class="mode-card" href="/blitz" data-link>
-          <span class="glyph" data-piece="T"></span>
-          <h2>Blitz</h2>
-          <p>Deux minutes pour marquer le plus de points.</p>
-          <dl><dt>Ton record</dt><dd id="hbBlitz">—</dd></dl>
-          <span class="go">Jouer</span>
-        </a>
-        <a class="mode-card" href="/zen" data-link>
-          <span class="glyph" data-piece="O"></span>
-          <h2>Zen</h2>
-          <p>Sans chrono ni fin, une partie qui reprend où tu l’as laissée.</p>
-          <dl><dt>Ta partie</dt><dd id="hbZen">—</dd></dl>
-          <span class="go">Jouer</span>
-        </a>
+      <div class="strip" id="recentStrip" hidden></div>
+
+      <h1>Jouer</h1>
+      <div class="grid3">
+        <div class="card-p">
+          <div class="card-h"><h3>40 lignes</h3><span>Record : <b id="hbSprint">—</b></span></div>
+          <div class="card-b">
+            <p>Efface 40 lignes le plus vite possible. Le chrono part avec la première pièce, et ton record donne ton titre.</p>
+            <a class="btn btn-primary" href="/40-lignes" data-link>Jouer</a>
+          </div>
+        </div>
+        <div class="card-p">
+          <div class="card-h"><h3>Blitz</h3><span>Record : <b id="hbBlitz">—</b></span></div>
+          <div class="card-b">
+            <p>Deux minutes pour marquer le plus de points. La vitesse monte toutes les 8 lignes.</p>
+            <a class="btn btn-primary" href="/blitz" data-link>Jouer</a>
+          </div>
+        </div>
+        <div class="card-p">
+          <div class="card-h"><h3>Zen</h3><span id="hbZen">Pas commencée</span></div>
+          <div class="card-b">
+            <p>Ni chrono ni fin. Si la pile déborde, elle s’efface, et la partie reprend là où tu l’as laissée.</p>
+            <a class="btn btn-primary" href="/zen" data-link>Jouer</a>
+          </div>
+        </div>
       </div>
 
-      <div class="home-lb" id="homeLb">
-        <div><h2>Meilleurs temps aux 40 lignes</h2><div id="hlSprint"></div></div>
-        <div><h2>Meilleurs scores en Blitz</h2><div id="hlBlitz"></div></div>
-        <p class="more"><a href="/classement" data-link>Tout le classement</a></p>
+      <div id="homeLb" hidden>
+        <h1>Classements</h1>
+        <div class="grid2">
+          <div class="card-p"><div class="card-h"><h3>40 lignes</h3><a href="/classement" data-link>Tout voir</a></div><div id="hlSprint"></div></div>
+          <div class="card-p"><div class="card-h"><h3>Blitz</h3><a href="/classement?mode=blitz" data-link>Tout voir</a></div><div id="hlBlitz"></div></div>
+        </div>
       </div>
 
-      <div class="home-info">
-        <div>
-          <h2>La musique</h2>
-          <p>Chaque ligne joue un accord au piano électrique, calé sur un swing à 150 BPM. La jauge Couleur, remplie par l’attaque, décide de sa richesse.</p>
-          <table class="tbl">
-            <tr><td>Couleur 0</td><td>Fondamentale et tierce</td></tr>
+      <h1>Actualités</h1>
+      <article class="card-p news">
+        <div class="card-h"><h3>Ouverture de Tetrazz</h3><span>10 décembre 2026</span></div>
+        <div class="card-b">
+          <p>Tetrazz est un jeu de blocs à la maniabilité compétitive : rotation SRS et à 180°, sac de 7, réserve, cinq pièces d’aperçu, DAS et ARR réglables. Trois modes sont ouverts : 40 lignes, Blitz et Zen. Avec un compte, tes parties sont enregistrées et ton pseudo entre au classement.</p>
+          <h4>La musique</h4>
+          <p>Chaque ligne effacée joue un accord au piano électrique, calé sur un swing à 150 BPM. La jauge Couleur, remplie par l’attaque, décide de sa richesse :</p>
+          <table class="tb tb-left">
+            <tr><th>Couleur</th><th>Accord joué</th></tr>
+            <tr><td>0</td><td>Fondamentale et tierce</td></tr>
             <tr><td>1</td><td>Tierce et septième</td></tr>
             <tr><td>2</td><td>Accord de septième</td></tr>
             <tr><td>3</td><td>Neuvième</td></tr>
             <tr><td>4</td><td>Treizième, onzième sur les mineurs</td></tr>
             <tr><td>5</td><td>♯11 sur les majeurs, accord altéré sur le V</td></tr>
           </table>
-          <p class="note">En combo, les accords descendent le cycle des quintes. Quand le combo s’arrête, la phrase se résout sur Do. Chaque pièce posée joue la ride, le charleston ou les balais.</p>
+          <p>En combo, les accords descendent le cycle des quintes. Quand le combo s’arrête, la phrase se résout sur Do. Chaque pièce posée joue la ride, le charleston ou les balais.</p>
+          <h4>Les titres</h4>
+          <p>Ton record aux 40 lignes te donne un titre et la couleur de ton pseudo :</p>
+          <p id="titleList" class="title-list"></p>
+          <h4>Les touches</h4>
+          <table class="tb tb-left" id="homeKeys"></table>
+          <p class="muted">Tout se change dans ton profil. Sur téléphone, glisse pour déplacer, touche pour tourner, lance vers le bas pour poser.</p>
         </div>
-        <div>
-          <h2>Les touches</h2>
-          <table class="tbl" id="homeKeys"></table>
-          <p class="note">Tout se change dans ton profil, comme le DAS, l’ARR et la vitesse de chute douce. Sur téléphone, glisse pour déplacer, touche pour tourner, lance vers le bas pour poser.</p>
-        </div>
-      </div>
+      </article>
     </div>
-    <footer class="foot"><div class="page">Tetrazz · tous les sons sont joués en direct dans ton navigateur.</div></footer>
   </section>
 
   <!-- Jeu -->
   <section class="view view-play" id="v-play" hidden>
-    <div class="playbar">
+    <div class="container playbar">
       <h1 id="playTitle">40 lignes</h1>
       <div class="pb-actions">
-        <button id="bRestart" type="button">Recommencer</button>
-        <button id="bPause" type="button">Pause</button>
-        <button id="bMute" type="button" aria-pressed="false">Son</button>
+        <button id="bRestart" class="btn btn-light btn-sm" type="button">Recommencer</button>
+        <button id="bPause" class="btn btn-light btn-sm" type="button">Pause</button>
+        <button id="bMute" class="btn btn-light btn-sm" type="button" aria-pressed="false">Son</button>
       </div>
     </div>
     <div class="game" id="game">
@@ -139,13 +153,11 @@
 
   <!-- Classement -->
   <section class="view" id="v-lb" hidden>
-    <div class="page">
-      <div class="page-head">
-        <h1>Classement</h1>
-        <div class="tabs" role="tablist" aria-label="Mode">
-          <button type="button" role="tab" data-lb="sprint">40 lignes</button>
-          <button type="button" role="tab" data-lb="blitz">Blitz</button>
-        </div>
+    <div class="container page">
+      <h1>Classement</h1>
+      <div class="filters">
+        <select id="lbMode" aria-label="Mode"><option value="sprint">40 lignes</option><option value="blitz">Blitz</option></select>
+        <select id="lbTitle" aria-label="Titre"></select>
       </div>
       <div id="lbBody"></div>
     </div>
@@ -153,47 +165,52 @@
 
   <!-- Profil du joueur connecté, ou connexion -->
   <section class="view" id="v-profile" hidden>
-    <div class="page">
+    <div class="container page">
       <div id="profileBody"></div>
 
-      <section class="settings" id="settings">
-        <h2>Réglages</h2>
-        <p class="note">Gardés sur cet appareil.</p>
-        <div class="set-grid">
+      <div class="card-p settings" id="settings">
+        <div class="card-h"><h3>Réglages</h3><span>Gardés sur cet appareil</span></div>
+        <div class="card-b set-grid">
           <div>
-            <h3>Maniabilité</h3>
+            <h4>Maniabilité</h4>
             <div class="rg"><label for="sDas">DAS</label><output id="oDas"></output><input type="range" id="sDas" min="0" max="300" step="1"></div>
             <div class="rg"><label for="sArr">ARR</label><output id="oArr"></output><input type="range" id="sArr" min="0" max="100" step="1"></div>
             <div class="rg"><label for="sSdf">Chute douce</label><output id="oSdf"></output><input type="range" id="sSdf" min="5" max="41" step="1"></div>
-            <p class="note">DAS : attente avant que le déplacement se répète. ARR : intervalle entre deux répétitions ; à 0, la pièce file contre le mur. Au maximum, la chute douce est instantanée.</p>
-            <h3>Son</h3>
+            <p class="muted small">DAS : attente avant que le déplacement se répète. ARR : intervalle entre deux répétitions ; à 0, la pièce file contre le mur. Au maximum, la chute douce est instantanée.</p>
+            <h4>Son</h4>
             <div class="rg"><label for="sVol">Piano</label><output id="oVol"></output><input type="range" id="sVol" min="0" max="100" step="1"></div>
             <div class="rg"><label for="sDrum">Batterie</label><output id="oDrum"></output><input type="range" id="sDrum" min="0" max="100" step="1"></div>
-            <h3>Affichage</h3>
+            <h4>Affichage</h4>
             <label class="chk" for="cPiano"><input type="checkbox" id="cPiano"><span>Afficher le piano pendant la partie</span></label>
-            <p class="note">Masqué, le piano laisse plus de place au plateau sur téléphone. Le nom de l’accord et la jauge Couleur restent affichés.</p>
+            <p class="muted small">Le nom de l’accord et la jauge Couleur restent affichés.</p>
           </div>
           <div>
-            <h3>Touches</h3>
-            <p class="note">Clique sur une action, puis appuie sur la nouvelle touche. Échap annule.</p>
+            <h4>Touches</h4>
+            <p class="muted small">Clique sur une action, puis appuie sur la nouvelle touche. Échap annule.</p>
             <div class="keys" id="keys"></div>
-            <button id="bDef" type="button" class="ghost">Touches par défaut</button>
+            <button id="bDef" type="button" class="btn btn-light btn-sm ghost">Touches par défaut</button>
           </div>
         </div>
-      </section>
+      </div>
     </div>
   </section>
 
   <!-- Profil public d'un joueur -->
   <section class="view" id="v-player" hidden>
-    <div class="page"><div id="playerBody"></div></div>
+    <div class="container page"><div id="playerBody"></div></div>
   </section>
 
   <!-- Page introuvable -->
   <section class="view" id="v-404" hidden>
-    <div class="page"><h1>Page introuvable</h1><p><a href="/" data-link>Retour à l’accueil</a></p></div>
+    <div class="container page"><h1>Page introuvable</h1><p><a href="/" data-link>Retour à l’accueil</a></p></div>
   </section>
 
+  <footer class="foot" id="foot">
+    <div class="container foot-in">
+      <a href="#" id="themeLink">Thème sombre</a>
+      <span>Tetrazz · le jeu de blocs qui swingue</span>
+    </div>
+  </footer>
 </main>
 </body>
 </html>
