@@ -278,10 +278,10 @@ function evolutionSVG(games){
  pts.forEach((g,i)=>{line+=(i?'L':'M')+x(i).toFixed(1)+' '+y(g.time_ms).toFixed(1);best=Math.min(best,g.time_ms);bestLine+=(i?'L':'M')+x(i).toFixed(1)+' '+y(best).toFixed(1)});
  const ticks=[a+(b-a)*.1,(a+b)/2,b-(b-a)*.1].map(t=>`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L-8}" y="${y(t)+4}" text-anchor="end">${fmtT(t).replace(/,\d+$/,'')}</text>`).join('');
  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Évolution du temps aux 40 lignes">${ticks}
-  <path d="${line}" fill="none" stroke="var(--blue)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+  <path d="${line}" fill="none" stroke="var(--main)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
   <path d="${bestLine}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>
   <text x="${L}" y="${H-6}">${esc(fmtDay(pts[0].created_at))}</text><text x="${W-R}" y="${H-6}" text-anchor="end">${esc(fmtDay(pts[pts.length-1].created_at))}</text></svg>
-  <p class="muted small">En bleu, chaque 40 lignes terminé ; en orange, le record du moment. Plus bas, c’est plus rapide.</p>`}
+  <p class="muted small">En violet, chaque 40 lignes terminé ; en ambre, le record du moment. Plus bas, c’est plus rapide.</p>`}
 function profileHTML(p,d,own){
  const s=d.stats||{},best=s.best_sprint,n=lvl(best),next=TITLES[n+1];
  const kv=rows=>`<table class="kv">${rows.map(([k,v,sm])=>`<tr><td>${k}</td><td>${v}${sm?` <small>${sm}</small>`:''}</td></tr>`).join('')}</table>`;
