@@ -94,17 +94,31 @@
         <div class="card-b">
           <p>Tetrazz est un jeu de blocs à la maniabilité compétitive : rotation SRS et à 180°, sac de 7, réserve, cinq pièces d’aperçu, DAS et ARR réglables. Trois modes sont ouverts : 40 lignes, Blitz et Zen. Avec un compte, tes parties sont enregistrées et ton pseudo entre au classement.</p>
           <h4>La musique</h4>
-          <p>Chaque ligne effacée joue un accord au piano électrique, calé sur un swing à 150 BPM. La jauge Couleur, remplie par l’attaque, décide de sa richesse :</p>
+          <p>Chaque ligne effacée joue au piano électrique, calé sur un swing à 150 BPM. Une ligne seule joue une note. Si la suivante tombe aussitôt, elle joue une autre note, et l’accord se construit ainsi jusqu’à la dixième ligne d’affilée :</p>
           <table class="tb tb-left">
-            <tr><th>Couleur</th><th>Accord joué</th></tr>
-            <tr><td>0</td><td>Fondamentale et tierce</td></tr>
-            <tr><td>1</td><td>Tierce et septième</td></tr>
-            <tr><td>2</td><td>Accord de septième</td></tr>
-            <tr><td>3</td><td>Neuvième</td></tr>
-            <tr><td>4</td><td>Treizième, onzième sur les mineurs</td></tr>
-            <tr><td>5</td><td>♯11 sur les majeurs, accord altéré sur le V</td></tr>
+            <tr><th>Lignes d’affilée</th><th>Ce que joue le piano</th></tr>
+            <tr><td>1</td><td>La fondamentale</td></tr>
+            <tr><td>2</td><td>La quinte</td></tr>
+            <tr><td>3</td><td>La tierce et la septième</td></tr>
+            <tr><td>4 et 5</td><td>L’accord de septième, puis complet avec sa quinte</td></tr>
+            <tr><td>6 et 7</td><td>La neuvième s’ajoute</td></tr>
+            <tr><td>8 et 9</td><td>La treizième, ou la onzième sur les accords mineurs</td></tr>
+            <tr><td>10</td><td>L’accord entier, jusqu’à la ♯11 sur les accords majeurs</td></tr>
           </table>
-          <p>En combo, les accords descendent le cycle des quintes et chaque ligne monte d’un cran : la mélodie grimpe, l’accord s’élargit et sonne plus fort, et tous les trois combos il éclate sur deux octaves. Quand le combo s’arrête, la phrase se résout sur Do. Chaque pièce posée fait un clac discret de baguettes, plus net pour une chute instantanée.</p>
+          <p>Chaque attaque a son accord de référence :</p>
+          <table class="tb tb-left">
+            <tr><th>Attaque</th><th>Accord</th></tr>
+            <tr><td>Simple</td><td>Do maj7</td></tr>
+            <tr><td>Double</td><td>La m7</td></tr>
+            <tr><td>Triple</td><td>Ré m7</td></tr>
+            <tr><td>Quadruple</td><td>Sol 7</td></tr>
+            <tr><td>T-spin mini</td><td>Mi m7</td></tr>
+            <tr><td>T-spin simple</td><td>Fa maj7</td></tr>
+            <tr><td>T-spin double</td><td>Mi♭ maj7</td></tr>
+            <tr><td>T-spin triple</td><td>La♭ maj7</td></tr>
+            <tr><td>Perfect clear</td><td>Do, l’accord entier d’un coup</td></tr>
+          </table>
+          <p>Quand une série d’au moins trois lignes s’arrête, l’accord de Do se pose doucement. Chaque pièce posée fait un clac discret de baguettes, plus net pour une chute instantanée.</p>
           <h4>Les titres</h4>
           <p>Ton record aux 40 lignes te donne un titre et la couleur de ton pseudo :</p>
           <p id="titleList" class="title-list"></p>
@@ -141,7 +155,7 @@
         <div class="music" id="music">
           <div class="chordbox">
             <div class="chord"><b id="chN">Do majeur</b><span id="chD"></span></div>
-            <div class="meter" title="Couleur harmonique"><span>Couleur</span><div class="segs" id="segs"><i></i><i></i><i></i><i></i><i></i></div></div>
+            <div class="meter" title="Lignes d’affilée, jusqu’à 10"><span>Série</span><div class="segs" id="segs"><i></i><i></i><i></i><i></i><i></i></div></div>
           </div>
           <div class="piano" id="piano">
             <div class="wk"><span>Do</span></div><div class="wk"><span>Ré</span></div><div class="wk"><span>Mi</span></div><div class="wk"><span>Fa</span></div><div class="wk"><span>Sol</span></div><div class="wk"><span>La</span></div><div class="wk"><span>Si</span></div>
@@ -183,7 +197,7 @@
             <div class="rg"><label for="sDrum">Baguettes</label><output id="oDrum"></output><input type="range" id="sDrum" min="0" max="100" step="1"></div>
             <h4>Affichage</h4>
             <label class="chk" for="cPiano"><input type="checkbox" id="cPiano"><span>Afficher le piano pendant la partie</span></label>
-            <p class="muted small">Le nom de l’accord et la jauge Couleur restent affichés.</p>
+            <p class="muted small">Le nom de l’accord et la jauge de série restent affichés.</p>
           </div>
           <div>
             <h4>Touches</h4>

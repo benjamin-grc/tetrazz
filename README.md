@@ -91,16 +91,35 @@ Sur écran tactile :
 
 Tous les sons sont synthétisés en direct avec la Web Audio API.
 
-- **Accords** : chaque ligne joue un accord au piano électrique. Sa richesse suit la jauge « Couleur », de l'accord de deux notes à la treizième, avec un accord altéré sur le V. L'attaque remplit la jauge, et elle perd un cran toutes les 3 secondes.
-- **Grille** : en combo, les accords descendent le cycle des quintes : I, IV, viiø, iii, vi, ii, V.
-- **Combos** : chaque ligne en combo monte d'un cran.
-  - La note du dessus de l'accord grimpe et le registre s'élève.
-  - L'accord sonne plus fort et plus longtemps, et la jauge Couleur gagne un cran entier.
-  - Dès le 2e combo, la mélodie est doublée à l'octave. Dès le 3e, une note d'approche un demi-ton en dessous la précède.
-  - Tous les 3 combos, l'accord entier est redoublé à l'octave et plaqué en éventail.
-  - À l'écran, un compteur grossit à côté du plateau, et le contour du plateau prend la couleur laiton, de plus en plus épais.
+- **Notes et accords** : une ligne seule joue une note au piano électrique. Chaque ligne effacée aussitôt après ajoute à l'accord, jusqu'à la 10e ligne d'affilée :
+  - 1 : la fondamentale ;
+  - 2 : la quinte ;
+  - 3 : la tierce et la septième ;
+  - 4 et 5 : l'accord de septième, puis complet ;
+  - 6 et 7 : la neuvième s'ajoute ;
+  - 8 et 9 : la treizième, ou la onzième sur les accords mineurs ;
+  - 10 : l'accord entier, jusqu'à la ♯11 sur les accords majeurs.
+
+  Les notes qui frottent dans la tonalité sont remplacées, par exemple la neuvième de Mi m. Les accords sont voicés en tierces et en quartes, sans grappe de secondes.
+- **Accord de référence** : chaque attaque a son accord.
+
+  | Attaque | Accord |
+  |---|---|
+  | Simple | Do maj7 |
+  | Double | La m7 |
+  | Triple | Ré m7 |
+  | Quadruple | Sol 7 |
+  | T-spin mini | Mi m7 |
+  | T-spin simple | Fa maj7 |
+  | T-spin double | Mi♭ maj7 |
+  | T-spin triple | La♭ maj7 |
+  | Perfect clear | Do, l'accord entier d'un coup |
+
+  Les accords sont définis dans `REF` et `STEPS`, dans `public/js/jeu.js`.
+- **Jauge Série** : elle montre où en est la série de lignes, et se remplit à la 10e.
+- **Fin de série** : quand une série d'au moins trois lignes s'arrête, l'accord de Do se pose doucement.
 - **Conduite des voix** : chaque accord est placé au plus près du précédent, comme sous les doigts d'un pianiste.
-- **Cadence** : quand un combo s'arrête, la phrase se résout sur Do. C'est un V–I après un combo court, et un ii–V–I à partir de 4 lignes, avec une substitution tritonique quand la couleur est haute.
+- **À l'écran** : en combo, un compteur grossit à côté du plateau, et le contour du plateau prend la couleur laiton, de plus en plus épais.
 - **Swing** : les accords sont calés sur une grille swing à 150 BPM, qui accélère avec le niveau en Blitz. Chaque accord tombe sur la croche swing suivante.
 - **Baguettes** : chaque pièce posée fait un « clac » discret de baguettes, comme un batteur qui les frappe l'une contre l'autre. Le clac est plus net pour une chute instantanée, et le décompte de départ se fait aussi aux baguettes. Le curseur Baguettes des réglages règle son volume.
 - **Chute instantanée** : le clac part tout de suite, hors grille swing. À l'écran, une traînée suit la pièce et le plateau tressaille légèrement, sauf si l'appareil demande moins d'animations.

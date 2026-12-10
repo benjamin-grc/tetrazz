@@ -35,19 +35,19 @@ function chordOf(r,q,lv){const s=SUF[q][lv];return{r,q,lv,pcs:[...new Set(VO[q][
 function voiceLead(ch,prev,o){
  o=o||{};
  const pcs=ch.pcs,n=pcs.length,ref=prev&&prev.length?prev:[60,64,67,71],pt=ref[ref.length-1];
- const opts=pcs.map(pc=>{const a=[];for(let m=57;m<=86;m++)if(m%12===pc)a.push(m);return a});
+ const opts=pcs.map(pc=>{const a=[];for(let m=57;m<=88;m++)if(m%12===pc)a.push(m);return a});
  const score=v=>{const top=v[n-1],bot=v[0],span=top-bot;let s=0;
   for(const m of v)s+=Math.min(...ref.map(r=>Math.abs(r-m)));
   for(const r of ref)s+=.5*Math.min(...v.map(m=>Math.abs(r-m)));
   s+=Math.abs(top-pt)*.8;
-  const w=n<=2?[3,9]:n===3?[7,14]:[10,19];if(span<w[0])s+=(w[0]-span)*2;if(span>w[1])s+=(span-w[1])*2;
-  for(let i=1;i<n;i++){const g=v[i]-v[i-1];if(g===1)s+=i===n-1?8:i===1?6:2;if(g===2&&i===1)s+=2;if(g>7)s+=(g-7)*1.5}
-  if(!(ch.q==='dom'&&ch.lv>=5))for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(v[j]-v[i]===13)s+=6;
+  const w=n<=2?[3,12]:n===3?[7,16]:n===4?[10,19]:n===5?[12,22]:[14,27];if(span<w[0])s+=(w[0]-span)*2;if(span>w[1])s+=(span-w[1])*2;
+  for(let i=1;i<n;i++){const g=v[i]-v[i-1];if(g===1)s+=12;else if(g===2)s+=i===1?5:3;else if(g>7)s+=(g-7)*1.5}
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(v[j]-v[i]===13)s+=12;
   if(o.climb&&top<=pt)s+=(pt-top+1)*3;
   return s+Math.abs((bot+top)/2-(o.center||68))*.3};
  let best=null,bs=Infinity;const cur=[];
  (function rec(i){if(i===n){const v=cur.slice().sort((a,b)=>a-b),sc=score(v);if(sc<bs){bs=sc;best=v}return}
-  for(const m of opts[i]){if(cur.length&&Math.max(m,...cur)-Math.min(m,...cur)>24)continue;cur.push(m);rec(i+1);cur.pop()}})(0);
+  for(const m of opts[i]){if(cur.length&&Math.max(m,...cur)-Math.min(m,...cur)>28)continue;cur.push(m);rec(i+1);cur.pop()}})(0);
  return best||[60,64,67]}
 
 let P={das:133,arr:17,sdf:20,vol:70,drum:45,bg:0,mute:false,piano:true,keys:JSON.parse(JSON.stringify(DEF)),labels:{}};
@@ -138,8 +138,8 @@ function lockPiece(hardDropped){
   atk=atk>0?Math.floor(atk*(1+.25*S.combo)):Math.floor(Math.log1p(1.25*S.combo));if(pc0)atk+=10;S.atk=(S.atk||0)+atk}
  const c=col[p.t];
  if(!hardDropped)sticks(.4); // pièce posée par la gravité : un clac plus léger
- if(n){fx.push({rows:full.map(y=>y-TOP),t:performance.now(),c,a:Math.min(.9,.6+.06*Math.max(0,S.combo))});playClear(S.combo,ts,pc0,c,atk)}
- else{if(ts)S.he=Math.max(S.he||0,ts===2?3:1.5);if(prevCombo>=1)cadence(prevCombo+1,c);else if(ts)playSpin(c)}
+ if(n){fx.push({rows:full.map(y=>y-TOP),t:performance.now(),c,a:Math.min(.9,.6+.06*Math.max(0,S.combo))});playClear(S.combo,attackKey(n,ts,pc0),c)}
+ else{S.he=0;if(prevCombo>=2)cadence(c);else if(ts)playSpin(c)}
  showCombo(S.combo);
  const nm=['','Simple','Double','Triple','Quadruple'],L=[];
  if(ts)L.push((ts===2?'T-spin':'T-spin mini')+(n?' '+nm[n].toLowerCase():''));else if(n)L.push(nm[n]);
@@ -162,7 +162,6 @@ function update(dt){
   if(S.ready<=0){S.phase='play';countEl.hidden=true;next()}return}
  S.time+=dt;
  if(S.mode==='blitz'&&S.time>=BLITZ){S.time=BLITZ;S.cur=null;return finish()}
- S.he=Math.max(S.b2b?Math.min(2,S.he||0):0,(S.he||0)-dt/3000); // la couleur s'estompe d'un cran toutes les 3 s
  shift(dt);if(S.phase!=='play'||!S.cur)return;
  const g=gRate();
  if(held.soft){if(P.sdf>=41){while(down(true));}else S.grav+=g*P.sdf*dt}else S.grav+=g*dt;
@@ -248,51 +247,48 @@ function pulse(pc){const k=KEYPC[pc];if(!k)return;k.classList.add('pulse');clear
 
 function cancelCad(tt){if(BG.cad&&AC)BG.cad.g.gain.setTargetAtTime(0,Math.max(AC.currentTime,tt||0),.04);BG.cad=null;BG.tok++}
 function showChord(name,deg,pcs,c){chordEl.classList.remove('bg');$('#chN').textContent=name;$('#chD').textContent=deg;lightKeys(pcs,c)}
-function playClear(combo,ts,pcl,c,atk){
- const cb=Math.max(0,combo);
- // grille : tant que la couleur tient ou en combo, chaque ligne avance d'une quinte ; sinon retour sur I
- BG.pos=combo>0||(S.he||0)>.05?(BG.pos+1)%7:0;
- const d=ORDER[BG.pos];
- // couleur : l'élan harmonique persiste d'une ligne à l'autre, et chaque ligne en combo l'enrichit d'un cran
- let he=Math.max((S.he||0)+(combo>0?1:0),lvlOf(atk));if(S.b2b)he=Math.max(he,2);if(pcl)he=5;S.he=Math.min(5,he);
- const lv=Math.min(5,Math.round(S.he)),ch=chordOf(PCS[d],QUAL[d],lv);
- // conduite des voix depuis l'accord précédent ; en combo, la note du dessus monte et le registre s'élève
- const N=voiceLead(ch,BG.pv,{climb:cb>0,center:68+Math.min(cb,8)*1.5});BG.pv=N;BG.cv=N;
- const top=N[N.length-1];
- let notes=pcl?N.concat(N.slice(-3).map(m=>m+12)):N.slice();
- if(cb>=2&&top+12<=96)notes.push(top+12); // dès le 2e combo, la mélodie est doublée à l'octave
- const hit=cb>=3&&cb%3===0; // tous les 3 combos, l'accord entier est redoublé à l'octave et plaqué en éventail
- if(hit)notes=[...new Set(notes.concat(N.map(m=>m+12).filter(m=>m<=96)))].sort((a,b)=>a-b);
- const k=1+Math.min(cb,6)*.12,dur=1.5+lv*.3+Math.min(cb,6)*.15;
+// chaque attaque a son accord de référence : les accords du do majeur, et deux accords empruntés,
+// tous majeurs septième, pour les T-spins double et triple
+const REF={single:[0,'maj'],double:[9,'m'],triple:[2,'m'],quad:[7,'dom'],mini:[4,'m'],tss:[5,'maj'],tsd:[3,'maj'],tst:[8,'maj'],pc:[0,'maj']};
+const REF_LABEL={single:'Simple',double:'Double',triple:'Triple',quad:'Quadruple',mini:'T-spin mini',tss:'T-spin simple',tsd:'T-spin double',tst:'T-spin triple',pc:'Perfect clear'};
+function attackKey(n,ts,pc0){return pc0?'pc':ts===1?'mini':ts===2?['tss','tss','tsd','tst'][n]||'tss':['single','single','double','triple','quad'][n]||'single'}
+// intervalles des degrés, en demi-tons au-dessus de la fondamentale (11 = ♯11 sur les accords majeurs)
+const DEG_IV={maj:{R:0,3:4,5:7,7:11,9:14,11:18,13:21},m:{R:0,3:3,5:7,7:10,9:14,11:17,13:21},dom:{R:0,3:4,5:7,7:10,9:14,11:17,13:21}};
+// la série de lignes enrichit l'accord : 1 note, puis une autre, puis tierce et septième… jusqu'à la 10e ligne
+const STEPS=[['R'],['5'],['3','7'],['R','3','7'],['R','3','5','7'],['R','3','7','9'],['R','3','5','7','9'],['R','3','7','9','13'],['R','3','5','7','9','13'],['R','3','5','7','9','11','13']];
+// notes évitées selon l'accord, pour rester consonant dans la tonalité, et leur remplaçant
+const AVOID={9:{13:'11'},4:{9:'11',13:'11'},7:{11:'13'}};
+function refChord(key,step){
+ const [r,q]=REF[key],av=AVOID[r]||{},iv=DEG_IV[q];
+ const degs=[...new Set(STEPS[step].map(d=>av[d]||d))];
+ const pcs=[...new Set(degs.map(d=>(r+iv[d])%12))];
+ const has=d=>degs.includes(d),seventh=has('7');
+ let suf='';
+ if(seventh){const top=has('13')&&has('11')&&q==='maj'?'13♯11':has('13')?'13':has('11')?'11':has('9')?'9':'7';
+  suf=q==='maj'?'maj'+top:q==='m'?'m'+top:top}
+ // une ou deux notes seules : juste le nom de la fondamentale
+ return{pcs,q,lv:step>=8?5:3,name:NN[r]+(suf?(suf==='5'?'':' ')+suf:'')}}
+function playClear(combo,key,c){
+ const cb=Math.max(0,combo),step=key==='pc'?9:Math.min(9,cb),ch=refChord(key,step);
+ S.he=Math.min(5,(step+1)/2); // la jauge suit la série de lignes : pleine à la 10e
+ const N=voiceLead(ch,BG.pv,{center:66});BG.pv=N;BG.cv=N;
+ const k=1+step*.04,dur=1.4+step*.12;
  const ok=ensureAudio()&&!P.mute,t=ok?qt('sw').t:0;
- cancelCad(t);const tok=BG.tok,show=()=>{if(tok===BG.tok)showChord(ch.name,DEGN[d],ch.pcs,c)};
+ cancelCad(t);const tok=BG.tok,show=()=>{if(tok===BG.tok)showChord(ch.name,(step+1)+' / 10',ch.pcs,c)};
  if(!ok)return show();
- at(t,show);
- // dès le 3e combo, une note d'approche un demi-ton sous la mélodie, « écrasée » comme le fait un pianiste
- if(cb>=3)ep(top-1,Math.max(AC.currentTime+.005,t-.05),.11*k,.12,.2);
- playN(notes,t,hit?.022:ts?.06:.012,dur,k);
+ at(t,show);playN(N,t,key.startsWith('t')||key==='mini'?.05:.012,dur,k);
 }
-// cadence : quand un combo s'arrête, la phrase se résout sur Do. V–I, ou ii–V–I après 4 lignes en combo et plus ;
-// substitution tritonique (Ré♭ 9) une fois sur deux quand la couleur est haute ; petite montée finale sur les très longs combos
-function cadence(len,c){
+// fin d'une série d'au moins 3 lignes : l'accord de Do se pose doucement, sans tension
+function cadence(c){
  if(!ensureAudio()||P.mute)return;
- const spb=60/bpm(),lv=Math.max(2,Math.min(5,Math.round(S.he||0))),d=ORDER[BG.pos];
- let t=qt('sw').t;cancelCad(t);const tok=BG.tok;
- const V=lv>=4&&Math.random()<.5?[chordOf(1,'dom',3),'sub V']:[chordOf(7,'dom',lv>=5?5:Math.max(3,lv)),'V'];
- const seq=[];
- if(d!==4){if(len>=4&&d!==1)seq.push([chordOf(2,'m',3),'ii']);seq.push(V)}
- seq.push([chordOf(0,'maj',Math.max(3,lv)),'I']);
- const g=AC.createGain();g.connect(bus);
- seq.forEach(([ch,deg],i)=>{const N=voiceLead(ch,BG.pv),last=i===seq.length-1,tt=t;BG.pv=N;
-  at(tt,()=>{if(tok===BG.tok)showChord(ch.name,deg,ch.pcs,c)});
-  playN(N,tt,last?.035:.012,last?3.2:spb*1.2,.8,g);
-  if(last&&len>=5)N.map(m=>m+12).filter(m=>m<=93).forEach((m,j)=>ep(m,tt+spb*(1+j/3),.05,.9,j%2?.25:-.25,g));
-  if(!last)t+=spb});
- BG.cv=BG.pv;BG.pos=0;BG.cad={g}}
+ const t=qt('sw').t+60/bpm();cancelCad(t);const tok=BG.tok,ch=refChord('single',4),g=AC.createGain();g.connect(bus);
+ const N=voiceLead(ch,BG.pv,{center:66});BG.pv=N;BG.cv=N;
+ at(t,()=>{if(tok===BG.tok)showChord(ch.name,'fin de série',ch.pcs,c)});
+ playN(N,t,.04,2.6,.6,g);BG.cad={g}}
 // T-spin sans ligne : l'accord en cours, une octave plus haut, en arpège léger
-function playSpin(c){const d=ORDER[BG.pos],v=voicing(d,Math.max(1,Math.min(5,Math.round(S.he)))),pcs=[...new Set(v.N.map(m=>m%12))];
+function playSpin(c){const N0=BG.cv&&BG.cv.length?BG.cv:[60,64,67,71],pcs=[...new Set(N0.map(m=>m%12))];
  if(!ensureAudio()||P.mute)return lightKeys(pcs,c);
- const t=qt('tri').t,N=(BG.cv||v.N).map(m=>m+12).filter(m=>m<=96),a=.13/Math.sqrt(N.length);at(t,()=>lightKeys(pcs,c));
+ const t=qt('tri').t,N=N0.map(m=>m+12).filter(m=>m<=96),a=.13/Math.sqrt(N.length);at(t,()=>lightKeys(pcs,c));
  N.forEach((m,i)=>ep(m,t+i*.045,a,1.2,i%2?.2:-.2))}
 const SEG=[...document.querySelectorAll('#segs i')];let meterV=-1;
 function renderMeter(){const h=S.he||0;if(Math.abs(h-meterV)<.01)return;meterV=h;SEG.forEach((s,i)=>s.style.setProperty('--f',Math.max(0,Math.min(1,h-i)).toFixed(3)))}
