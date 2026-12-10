@@ -93,7 +93,16 @@ function rotate(d){const p=S.cur;if(!p||S.phase!=='play'||p.t==='O')return false
  for(let i=0;i<ks.length;i++){const [kx,ky]=ks[i];if(fits(p.t,to,p.x+kx,p.y-ky)){p.x+=kx;p.y-=ky;p.r=to;S.last='rot';S.kick=d===2?-1:i;bumpLock(g);if(p.y>S.lowest){S.lowest=p.y;S.resets=0}return true}}
  return false}
 function down(soft){const p=S.cur;if(!p||!fits(p.t,p.r,p.x,p.y+1))return false;p.y++;S.last='drop';if(soft)S.score++;if(p.y>S.lowest){S.lowest=p.y;S.resets=0;S.lock=0}return true}
-function hard(){const p=S.cur;if(!p||S.phase!=='play')return;let n=0;while(fits(p.t,p.r,p.x,p.y+1)){p.y++;n++}if(n)S.last='drop';S.score+=2*n;lockPiece(true)}
+function hard(){const p=S.cur;if(!p||S.phase!=='play')return;const y0=p.y;let n=0;while(fits(p.t,p.r,p.x,p.y+1)){p.y++;n++}if(n)S.last='drop';S.score+=2*n;slam(p,y0,n);lockPiece(true)}
+// chute instantanée : un coup sec joué tout de suite (hors grille swing), une traînée et une petite secousse du plateau
+let trails=[],shakeAt=-1e9,shaking=false;
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+function slam(p,y0,n){
+ const now=performance.now(),cols={};
+ if(n>0){for(const [a,b] of ROT[p.t][p.r]){const x=p.x+a;cols[x]=Math.min(cols[x]??99,b)}
+  trails.push({t:now,c:col[p.t],cols:Object.entries(cols).map(([x,b])=>[+x,y0+b,p.y+b])})}
+ if(!calm.matches)shakeAt=now;
+ thud(n)}
 function refill(){while(S.queue.length<7){const b=[...TYPES];for(let i=b.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[b[i],b[j]]=[b[j],b[i]]}S.queue.push(...b)}}
 function spawn(t){const x=3,y=TOP-2;if(!fits(t,0,x,y)){S.cur=null;gameOver();return}
  S.cur={t,r:0,x,y:fits(t,0,x,y+1)?y+1:y};S.lock=0;S.resets=0;S.lowest=S.cur.y;S.grav=0;S.last='';S.kick=-1}
@@ -224,11 +233,26 @@ function drum(k,acc,tt){if(!AC||P.mute||!NOISE)return;const t=tt||AC.currentTime
 function drumLock(hd,atk){if(!AC||P.mute||!NOISE)return;
  let q=qt('tri');if(q.t<BG.ld+.02)q=qt('tri',BG.ld+.03);BG.ld=q.t;
  const b=((q.beat%4)+4)%4,t=q.t,two=b===1||b===3;
- if(hd){if(q.pos===0){drum('ride',two,t);if(two)drum('chick',0,t);else if(b===0)drum('kick',0,t)}else if(q.pos===2)drum('skip',0,t);else drum('brush',false,t)}
+ if(hd){if(q.pos===0){drum('ride',two,t);if(two)drum('chick',0,t)}else if(q.pos===2)drum('skip',0,t);else drum('brush',false,t)}
  else drum('brush',q.pos===0&&two,t);
  if(atk>=4)drum('crash',0,t)}
 function qdrum(k,acc){if(!AC||P.mute)return;drum(k,acc,qt('tri').t)}
-/* ---------- fond : contrebasse discrète, arpèges de piano après les combinaisons ---------- */
+// le coup de la chute instantanée : un grave qui plonge, un claquement sec, et un « tok » de bois
+// accordé sur la fondamentale de l'accord en cours ; plus la pièce tombe de haut, plus il est appuyé
+function thud(n){
+ if(!ensureAudio()||P.mute||!NOISE)return;
+ const t=AC.currentTime+.002,k=Math.min(1,.55+n/24);
+ const o=AC.createOscillator(),g=AC.createGain();o.type='sine';
+ o.frequency.setValueAtTime(150+n*3,t);o.frequency.exponentialRampToValueAtTime(45,t+.08);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.75*k,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.17);
+ o.connect(g);g.connect(dBus);o.start(t);o.stop(t+.19);
+ const ns=noiseSrc(t,.05),bp=AC.createBiquadFilter(),gn=AC.createGain();bp.type='bandpass';bp.frequency.value=3200;bp.Q.value=.9;
+ gn.gain.setValueAtTime(.5*k,t);gn.gain.exponentialRampToValueAtTime(.0001,t+.028);ns.connect(bp);bp.connect(gn);gn.connect(dBus);
+ const fq=mtof(72+PCS[ORDER[BG.pos]]),w=AC.createOscillator(),w2=AC.createOscillator(),gw=AC.createGain();
+ w.frequency.value=fq;w2.frequency.value=fq*2.76;
+ gw.gain.setValueAtTime(.2*k,t);gw.gain.exponentialRampToValueAtTime(.0001,t+.09);
+ w.connect(gw);w2.connect(gw);gw.connect(dBus);w.start(t);w2.start(t);w.stop(t+.1);w2.stop(t+.1)}
+/* ---------- horloge swing, arpèges de piano sur les très grosses attaques ---------- */
 const BG={on:false,next:0,n:0,beat:0,pos:0,arp:0,ai:0,ad:1,big:false,ld:0,tok:0,pv:null,cv:null,cad:null};
 const bpm=()=>S.mode==='blitz'?Math.min(230,150+5*(S.level-1)):150;
 const nextPos=p=>p===0?4:(p+1)%7; // I → vi → ii → V → I, ou le cycle des quintes après un combo
@@ -276,9 +300,8 @@ function playClear(combo,ts,pcl,c,atk){
  // conduite des voix depuis l'accord précédent
  const N=voiceLead(ch,BG.pv);BG.pv=N;BG.cv=N;
  const notes=pcl?N.concat(N.slice(-3).map(m=>m+12)):N;
- // après une combinaison, le piano part parfois en arpèges
- const big=atk>=6||pcl,notable=combo>0||ts>0||atk>=4;
- if(big||(notable&&Math.random()<(ts>0||atk>=4?.7:.5))){if(BG.arp<=0){BG.ai=0;BG.ad=1;BG.big=false}BG.big=BG.big||big;BG.arp=Math.max(BG.arp,big?8:4)}
+ // arpèges réservés aux très grosses attaques (6 lignes ou plus) et aux perfect clears
+ if(atk>=6||pcl){if(BG.arp<=0){BG.ai=0;BG.ad=1}BG.big=true;BG.arp=Math.max(BG.arp,8)}
  const ok=ensureAudio()&&!P.mute,t=ok?qt('sw').t:0;
  cancelCad(t);const tok=BG.tok,show=()=>{if(tok===BG.tok)showChord(ch.name,DEGN[d],ch.pcs,c)};
  if(!ok)return show();
@@ -348,6 +371,13 @@ function drawBoard(now){
    bx.globalAlpha=.55;bx.strokeStyle=pc2;bx.lineWidth=1.5;for(const [a,b] of cs)bx.strokeRect((p.x+a)*c+g/2+.75,y0+(gy+b-TOP)*c+g/2+.75,c-g-1.5,c-g-1.5);bx.globalAlpha=1}
   bx.globalAlpha=S.phase==='play'&&S.lock>0?1-.35*Math.min(1,S.lock/500):1;
   for(const [a,b] of cs)sq(bx,(p.x+a)*c,y0+(p.y+b-TOP)*c,c,pc2,g);bx.globalAlpha=1}
+ // traînées des chutes instantanées
+ trails=trails.filter(f=>now-f.t<180);
+ for(const f of trails){const k=1-(now-f.t)/180,clear=f.c.replace('rgb(','rgba(').replace(')',', 0)');
+  for(const [x,ya,yb] of f.cols){const top=Math.max(ya,TOP-1),h=yb-top;if(h<=0)continue;
+   const Y=y0+(top-TOP)*c,gr=bx.createLinearGradient(0,Y,0,Y+h*c);gr.addColorStop(0,clear);gr.addColorStop(1,f.c);
+   bx.globalAlpha=.35*k;bx.fillStyle=gr;bx.fillRect(x*c+c*.12,Y,c*.76,h*c)}}
+ bx.globalAlpha=1;
  fx=fx.filter(f=>now-f.t<260);
  for(const f of fx){bx.globalAlpha=(1-(now-f.t)/260)*.6;bx.fillStyle=f.c;for(const r of f.rows)bx.fillRect(0,y0+r*c,W*c,c)}
  bx.globalAlpha=1}
@@ -525,6 +555,7 @@ function frame(now){const dt=Math.min(50,Math.max(0,now-last));last=now;
  if(active){
   if(S.phase==='play'||S.phase==='ready')update(dt);
   bgTick();renderMeter();
+  const sk=now-shakeAt;if(sk<110){bc.style.transform=`translateY(${(3.5*(1-sk/110)).toFixed(2)}px)`;shaking=true}else if(shaking){bc.style.transform='';shaking=false}
   drawBoard(now);drawSide();if(now-lastSt>90){lastSt=now;renderStats()}
   if(S.mode==='zen'&&S.phase==='play'&&now-lastZen>15000){lastZen=now;zenSave()}}
  requestAnimationFrame(frame)}
