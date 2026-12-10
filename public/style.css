@@ -199,7 +199,7 @@ a.nm:hover{text-decoration:underline}
 .st span{display:block;font-size:13px;color:var(--mute)}
 .st b{display:block;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
 .st.big b{font-size:30px;color:var(--accent)}
-.well{grid-area:well;position:relative;touch-action:none;user-select:none;-webkit-user-select:none;outline:1px solid var(--line)}
+.well{grid-area:well;position:relative;touch-action:none;user-select:none;-webkit-user-select:none;outline:1px solid var(--line);box-shadow:0 0 0 var(--glow,0px) var(--accent);transition:box-shadow .25s ease-out}
 .well canvas{display:block}
 .act{position:absolute;top:22%;right:calc(100% + 28px);width:var(--side,180px);text-align:right;pointer-events:none;opacity:0}
 .act div{font-size:15px;color:var(--mute);white-space:nowrap}
@@ -207,6 +207,14 @@ a.nm:hover{text-decoration:underline}
 .act div:first-child::before{content:"";display:inline-block;width:.42em;height:.42em;background:var(--c);margin-right:.4em;vertical-align:.12em}
 .act .atk{font-size:18px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
 .act.on{animation:act 1.8s ease-out forwards}
+/* compteur de combo, à gauche du plateau ; grossit à chaque ligne en combo */
+.combo{position:absolute;top:4%;right:calc(100% + 28px);width:var(--side,180px);text-align:right;pointer-events:none;color:var(--accent);line-height:1}
+.combo span{display:block;font-size:14px;font-weight:700;letter-spacing:.02em;margin-bottom:2px}
+.combo b{display:inline-block;font-size:calc(44px + var(--z,0) * 30px);font-weight:700;font-variant-numeric:tabular-nums;transform-origin:right center}
+.combo.bump b{animation:bump .35s cubic-bezier(.2,1.6,.4,1)}
+.combo.off{animation:fadeoff .6s ease-out forwards}
+@keyframes bump{0%{transform:scale(1.45)}100%{transform:scale(1)}}
+@keyframes fadeoff{to{opacity:0}}
 @keyframes act{0%{opacity:0;transform:translateY(8px)}12%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0}}
 .count{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:calc(var(--cell,30px)*3);pointer-events:none;font-variant-numeric:tabular-nums}
 .ov{position:absolute;left:0;right:0;top:calc(var(--cell,30px)*.5);padding:calc(var(--cell,30px)*.4);display:flex;justify-content:center;pointer-events:none}
@@ -281,6 +289,10 @@ h1{font-size:26px;margin:22px 0 12px}
 .st:not(.p){display:none}
 .st b,.st.big b{font-size:17px}
 .act{left:0;right:0;width:auto;top:14%;text-align:center}
+/* sur téléphone, le compteur se place dans la marge à gauche du plateau, hors de la zone où tombent les pièces */
+.combo{right:calc(100% + 6px);width:56px;top:16%}
+.combo span{font-size:12px;margin:0}
+.combo b{font-size:calc(28px + var(--z,0) * 10px)}
 .music{display:flex;gap:12px;align-items:center}
 .chordbox{flex:0 0 100px}
 .chord{margin:0;flex-direction:column;align-items:flex-start;gap:0}
@@ -294,4 +306,4 @@ h1{font-size:26px;margin:22px 0 12px}
 .card p{font-size:14px;margin-bottom:10px}
 .big{font-size:32px}
 }
-@media (prefers-reduced-motion:reduce){.act.on{animation-name:actf}@keyframes actf{0%,70%{opacity:1}100%{opacity:0}}}
+@media (prefers-reduced-motion:reduce){.act.on{animation-name:actf}@keyframes actf{0%,70%{opacity:1}100%{opacity:0}}.combo.bump b{animation:none}}

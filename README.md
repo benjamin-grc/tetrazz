@@ -93,6 +93,12 @@ Tous les sons sont synthétisés en direct avec la Web Audio API.
 
 - **Accords** : chaque ligne joue un accord au piano électrique. Sa richesse suit la jauge « Couleur », de l'accord de deux notes à la treizième, avec un accord altéré sur le V. L'attaque remplit la jauge, et elle perd un cran toutes les 3 secondes.
 - **Grille** : en combo, les accords descendent le cycle des quintes : I, IV, viiø, iii, vi, ii, V.
+- **Combos** : chaque ligne en combo monte d'un cran.
+  - La note du dessus de l'accord grimpe et le registre s'élève.
+  - L'accord sonne plus fort et plus longtemps, et la jauge Couleur gagne un cran entier.
+  - Dès le 2e combo, la mélodie est doublée à l'octave. Dès le 3e, une note d'approche un demi-ton en dessous la précède.
+  - Tous les 3 combos, l'accord entier est redoublé à l'octave et plaqué en éventail.
+  - À l'écran, un compteur grossit à côté du plateau, et le contour du plateau prend la couleur laiton, de plus en plus épais.
 - **Conduite des voix** : chaque accord est placé au plus près du précédent, comme sous les doigts d'un pianiste.
 - **Cadence** : quand un combo s'arrête, la phrase se résout sur Do. C'est un V–I après un combo court, et un ii–V–I à partir de 4 lignes, avec une substitution tritonique quand la couleur est haute.
 - **Swing** : les accords sont calés sur une grille swing à 150 BPM, qui accélère avec le niveau en Blitz. Chaque accord tombe sur la croche swing suivante.

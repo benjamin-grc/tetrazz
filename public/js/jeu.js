@@ -31,7 +31,9 @@ const NN=['Do','Ré♭','Ré','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si�
 function chordOf(r,q,lv){const s=SUF[q][lv];return{r,q,lv,pcs:[...new Set(VO[q][lv].map(i=>(r+i)%12))],name:NN[r]+(s?(s==='°'?'':' ')+s:'')}}
 // conduite des voix : parmi tous les placements possibles entre La3 et Ré6, le voicing le plus proche du précédent,
 // sans demi-ton grave ni neuvième mineure entre deux voix, avec une note du dessus qui avance par petits intervalles
-function voiceLead(ch,prev){
+// o.climb : la note du dessus doit monter (combos) ; o.center : registre visé
+function voiceLead(ch,prev,o){
+ o=o||{};
  const pcs=ch.pcs,n=pcs.length,ref=prev&&prev.length?prev:[60,64,67,71],pt=ref[ref.length-1];
  const opts=pcs.map(pc=>{const a=[];for(let m=57;m<=86;m++)if(m%12===pc)a.push(m);return a});
  const score=v=>{const top=v[n-1],bot=v[0],span=top-bot;let s=0;
@@ -41,7 +43,8 @@ function voiceLead(ch,prev){
   const w=n<=2?[3,9]:n===3?[7,14]:[10,19];if(span<w[0])s+=(w[0]-span)*2;if(span>w[1])s+=(span-w[1])*2;
   for(let i=1;i<n;i++){const g=v[i]-v[i-1];if(g===1)s+=i===n-1?8:i===1?6:2;if(g===2&&i===1)s+=2;if(g>7)s+=(g-7)*1.5}
   if(!(ch.q==='dom'&&ch.lv>=5))for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(v[j]-v[i]===13)s+=6;
-  return s+Math.abs((bot+top)/2-68)*.3};
+  if(o.climb&&top<=pt)s+=(pt-top+1)*3;
+  return s+Math.abs((bot+top)/2-(o.center||68))*.3};
  let best=null,bs=Infinity;const cur=[];
  (function rec(i){if(i===n){const v=cur.slice().sort((a,b)=>a-b),sc=score(v);if(sc<bs){bs=sc;best=v}return}
   for(const m of opts[i]){if(cur.length&&Math.max(m,...cur)-Math.min(m,...cur)>24)continue;cur.push(m);rec(i+1);cur.pop()}})(0);
@@ -135,12 +138,12 @@ function lockPiece(hardDropped){
   atk=atk>0?Math.floor(atk*(1+.25*S.combo)):Math.floor(Math.log1p(1.25*S.combo));if(pc0)atk+=10;S.atk=(S.atk||0)+atk}
  const c=col[p.t];
  if(!hardDropped)sticks(.4); // pièce posée par la gravité : un clac plus léger
- if(n){fx.push({rows:full.map(y=>y-TOP),t:performance.now(),c});playClear(S.combo,ts,pc0,c,atk)}
+ if(n){fx.push({rows:full.map(y=>y-TOP),t:performance.now(),c,a:Math.min(.9,.6+.06*Math.max(0,S.combo))});playClear(S.combo,ts,pc0,c,atk)}
  else{if(ts)S.he=Math.max(S.he||0,ts===2?3:1.5);if(prevCombo>=1)cadence(prevCombo+1,c);else if(ts)playSpin(c)}
+ showCombo(S.combo);
  const nm=['','Simple','Double','Triple','Quadruple'],L=[];
  if(ts)L.push((ts===2?'T-spin':'T-spin mini')+(n?' '+nm[n].toLowerCase():''));else if(n)L.push(nm[n]);
  if(b2b)L.push('B2B ×'+S.b2bN);
- if(S.combo>0)L.push('Combo '+S.combo);
  if(pc0)L.push('Perfect clear');
  if(L.length&&!(L.length===1&&L[0]==='Simple'&&!atk))showAct(L,c,atk);
  if(S.mode==='sprint'&&S.lines>=40)return finish();
@@ -246,19 +249,28 @@ function pulse(pc){const k=KEYPC[pc];if(!k)return;k.classList.add('pulse');clear
 function cancelCad(tt){if(BG.cad&&AC)BG.cad.g.gain.setTargetAtTime(0,Math.max(AC.currentTime,tt||0),.04);BG.cad=null;BG.tok++}
 function showChord(name,deg,pcs,c){chordEl.classList.remove('bg');$('#chN').textContent=name;$('#chD').textContent=deg;lightKeys(pcs,c)}
 function playClear(combo,ts,pcl,c,atk){
+ const cb=Math.max(0,combo);
  // grille : tant que la couleur tient ou en combo, chaque ligne avance d'une quinte ; sinon retour sur I
  BG.pos=combo>0||(S.he||0)>.05?(BG.pos+1)%7:0;
  const d=ORDER[BG.pos];
- // couleur : l'élan harmonique persiste d'une ligne à l'autre
- let he=Math.max((S.he||0)+(combo>0?.6:0),lvlOf(atk));if(S.b2b)he=Math.max(he,2);if(pcl)he=5;S.he=Math.min(5,he);
+ // couleur : l'élan harmonique persiste d'une ligne à l'autre, et chaque ligne en combo l'enrichit d'un cran
+ let he=Math.max((S.he||0)+(combo>0?1:0),lvlOf(atk));if(S.b2b)he=Math.max(he,2);if(pcl)he=5;S.he=Math.min(5,he);
  const lv=Math.min(5,Math.round(S.he)),ch=chordOf(PCS[d],QUAL[d],lv);
- // conduite des voix depuis l'accord précédent
- const N=voiceLead(ch,BG.pv);BG.pv=N;BG.cv=N;
- const notes=pcl?N.concat(N.slice(-3).map(m=>m+12)):N;
+ // conduite des voix depuis l'accord précédent ; en combo, la note du dessus monte et le registre s'élève
+ const N=voiceLead(ch,BG.pv,{climb:cb>0,center:68+Math.min(cb,8)*1.5});BG.pv=N;BG.cv=N;
+ const top=N[N.length-1];
+ let notes=pcl?N.concat(N.slice(-3).map(m=>m+12)):N.slice();
+ if(cb>=2&&top+12<=96)notes.push(top+12); // dès le 2e combo, la mélodie est doublée à l'octave
+ const hit=cb>=3&&cb%3===0; // tous les 3 combos, l'accord entier est redoublé à l'octave et plaqué en éventail
+ if(hit)notes=[...new Set(notes.concat(N.map(m=>m+12).filter(m=>m<=96)))].sort((a,b)=>a-b);
+ const k=1+Math.min(cb,6)*.12,dur=1.5+lv*.3+Math.min(cb,6)*.15;
  const ok=ensureAudio()&&!P.mute,t=ok?qt('sw').t:0;
  cancelCad(t);const tok=BG.tok,show=()=>{if(tok===BG.tok)showChord(ch.name,DEGN[d],ch.pcs,c)};
  if(!ok)return show();
- at(t,show);playN(notes,t,ts?.06:.012,1.5+lv*.3);
+ at(t,show);
+ // dès le 3e combo, une note d'approche un demi-ton sous la mélodie, « écrasée » comme le fait un pianiste
+ if(cb>=3)ep(top-1,Math.max(AC.currentTime+.005,t-.05),.11*k,.12,.2);
+ playN(notes,t,hit?.022:ts?.06:.012,dur,k);
 }
 // cadence : quand un combo s'arrête, la phrase se résout sur Do. V–I, ou ii–V–I après 4 lignes en combo et plus ;
 // substitution tritonique (Ré♭ 9) une fois sur deux quand la couleur est haute ; petite montée finale sur les très longs combos
@@ -290,6 +302,13 @@ function sfx(k){if(!AC||P.mute)return;const t=AC.currentTime+.01;
  else if(k==='over'){playV(voicing(1,3),t,.02,1.4);playV(voicing(4,5),t+.6,.02,2.4)}
  else if(k==='zen')playV(voicing(0,3),t+.05,.06,2.6)}
 function lightKeys(pcs,c){for(const p of pcs){const k=KEYPC[p];if(!k)continue;k.style.setProperty('--c',c);k.classList.add('on');clearTimeout(k._t);k._t=setTimeout(()=>k.classList.remove('on'),110)}}
+// compteur de combo : un grand chiffre qui grossit à chaque ligne, et le contour du plateau qui chauffe
+const comboEl=$('#combo');let comboShown=-1;
+function showCombo(n){
+ if(n===comboShown)return;comboShown=n;
+ if(n>=1){comboEl.querySelector('b').textContent=n;comboEl.style.setProperty('--z',Math.min(1,n/8).toFixed(2));comboEl.classList.remove('bump','off');void comboEl.offsetWidth;comboEl.classList.add('bump');comboEl.hidden=false}
+ else if(!comboEl.hidden)comboEl.classList.add('off');
+ well.style.setProperty('--glow',n>=2?Math.min(4,n-1)+'px':'0px')}
 function showAct(L,c,atk){actEl.innerHTML=`<div>${esc(L[0])}</div>`+(atk>0?`<div class="atk">Attaque +${atk}</div>`:'')+L.slice(1).map(l=>`<div>${esc(l)}</div>`).join('');
  actEl.style.setProperty('--c',c);actEl.classList.remove('on');void actEl.offsetWidth;actEl.classList.add('on')}
 function resetChord(){chordEl.classList.remove('bg');$('#chN').textContent='Do majeur';$('#chD').textContent='';actEl.classList.remove('on')}
@@ -332,7 +351,7 @@ function drawBoard(now){
    bx.globalAlpha=.35*k;bx.fillStyle=gr;bx.fillRect(x*c+c*.12,Y,c*.76,h*c)}}
  bx.globalAlpha=1;
  fx=fx.filter(f=>now-f.t<260);
- for(const f of fx){bx.globalAlpha=(1-(now-f.t)/260)*.6;bx.fillStyle=f.c;for(const r of f.rows)bx.fillRect(0,y0+r*c,W*c,c)}
+ for(const f of fx){bx.globalAlpha=(1-(now-f.t)/260)*(f.a||.6);bx.fillStyle=f.c;for(const r of f.rows)bx.fillRect(0,y0+r*c,W*c,c)}
  bx.globalAlpha=1}
 function prev(ctx,t,x,y,dim){const cs=ROT[t][0],xs=cs.map(q=>q[0]),ys=cs.map(q=>q[1]),mx=Math.min(...xs),my=Math.min(...ys),w=Math.max(...xs)-mx+1,h=Math.max(...ys)-my+1,ox=x+(4-w)*pc/2,oy=y+(2-h)*pc/2,g=pc>=16?2:1;
  for(const [a,b] of cs)sq(ctx,ox+(a-mx)*pc,oy+(b-my)*pc,pc,dim?col.dead:col[t],g)}
@@ -407,7 +426,7 @@ function overlay(k){
   <dl class="res">${res('Lignes',S.lines)}${res('Niveau',S.level)}${res('PPS',ppsOf())}${res('Attaque',S.atk||0)}</dl><div id="resOnline"></div>${again}`;
  ov.innerHTML=`<div class="card">${h}</div>`;ov.hidden=false}
 function start(mode,fresh0){
- ensureAudio();if(S&&S.mode==='zen')zenSave();
+ ensureAudio();showCombo(-1);if(S&&S.mode==='zen')zenSave();
  S=fresh(mode);
  if(mode==='zen'){
   if(fresh0){try{localStorage.removeItem(ZK)}catch(e){}}
