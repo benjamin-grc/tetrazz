@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tétrade</title>
+<meta name="description" content="Jeu de blocs jazz à la maniabilité compétitive : chaque ligne joue un accord, l’attaque enrichit l’harmonie.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 2'%3E%3Cpath fill='%239b5de5' d='M1 0h1v1h1v1H0V1h1z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+
+</head>
+<body>
+<noscript><p style="padding:16px">Tétrade a besoin de JavaScript.</p></noscript>
+<div class="app">
+  <header class="top">
+    <div class="brand"><b>Tétrade</b><span id="modeL"></span></div>
+    <nav>
+      <button id="bPause" type="button">Pause</button>
+      <button id="bMute" type="button" aria-pressed="false">Son</button>
+      <button id="bSet" type="button">Réglages</button>
+    </nav>
+  </header>
+  <main class="game" id="game">
+    <div class="stage" id="stage">
+      <div class="holdbox" id="holdBox"><div class="lab">Réserve</div><canvas id="cHold"></canvas></div>
+      <div class="stats" id="stats"></div>
+      <div class="well" id="well">
+        <canvas id="cBoard"></canvas>
+        <div class="act" id="act"></div>
+        <div class="count" id="count" hidden></div>
+        <div class="ov" id="ov" hidden></div>
+      </div>
+      <div class="nextbox" id="nextBox"><div class="lab">Suivant</div><canvas id="cNext"></canvas></div>
+      <div class="music" id="music">
+        <div class="chordbox">
+          <div class="chord"><b id="chN">Do majeur</b><span id="chD"></span></div>
+          <div class="meter" title="Couleur harmonique"><span>Couleur</span><div class="segs" id="segs"><i></i><i></i><i></i><i></i><i></i></div></div>
+        </div>
+        <div class="piano" id="piano">
+          <div class="wk"><span>Do</span></div><div class="wk"><span>Ré</span></div><div class="wk"><span>Mi</span></div><div class="wk"><span>Fa</span></div><div class="wk"><span>Sol</span></div><div class="wk"><span>La</span></div><div class="wk"><span>Si</span></div>
+          <i class="bk" style="--p:1"></i><i class="bk" style="--p:2"></i><i class="bk" style="--p:4"></i><i class="bk" style="--p:5"></i><i class="bk" style="--p:6"></i>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="sheet" id="lbSheet" hidden>
+  <div class="panel" role="dialog" aria-label="Classement">
+    <div class="ph"><h2>Classement</h2><button id="lbClose" type="button">Fermer</button></div>
+    <div class="tabs" role="tablist"><button type="button" role="tab" data-lb="sprint">40 lignes</button><button type="button" role="tab" data-lb="marathon">Marathon</button></div>
+    <div id="lbBody"></div>
+    <button id="lbRef" type="button" class="ghost">Actualiser</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="panel" role="dialog" aria-label="Réglages">
+    <div class="ph"><h2>Réglages</h2><button id="bClose" type="button">Fermer</button></div>
+    <div class="rg"><label for="sDas">DAS</label><output id="oDas"></output><input type="range" id="sDas" min="0" max="300" step="1"></div>
+    <div class="rg"><label for="sArr">ARR</label><output id="oArr"></output><input type="range" id="sArr" min="0" max="100" step="1"></div>
+    <div class="rg"><label for="sSdf">Chute douce</label><output id="oSdf"></output><input type="range" id="sSdf" min="5" max="41" step="1"></div>
+    <p class="note">DAS : attente avant que le déplacement se répète. ARR : intervalle entre deux répétitions, 0 envoie la pièce contre le mur. Au maximum, la chute douce est instantanée.</p>
+    <div class="rg"><label for="sVol">Piano</label><output id="oVol"></output><input type="range" id="sVol" min="0" max="100" step="1"></div>
+    <div class="rg"><label for="sDrum">Batterie</label><output id="oDrum"></output><input type="range" id="sDrum" min="0" max="100" step="1"></div>
+    <p class="note">Tout est calé sur le swing : les accords tombent sur la croche swing suivante, la batterie sur le triolet suivant. Les accords s’enchaînent par le chemin le plus court, comme sous les doigts d’un pianiste. Quand un combo s’arrête, la phrase se résout sur Do : V–I, ou ii–V–I après 4 lignes en combo et plus. Après une combinaison, le piano part parfois en arpèges, en triolets sur les très grosses attaques.</p>
+    <h3>Attaque et harmonie</h3>
+    <table class="tbl">
+      <tr><td>Attaque 0</td><td>Fondamentale et tierce</td></tr>
+      <tr><td>1</td><td>Shell : tierce et septième</td></tr>
+      <tr><td>2</td><td>Accord de septième complet</td></tr>
+      <tr><td>3</td><td>Neuvième</td></tr>
+      <tr><td>4 à 5</td><td>Treizième, onzième sur les mineurs</td></tr>
+      <tr><td>6 et plus</td><td>♯11 sur les majeurs, altéré sur le V</td></tr>
+    </table>
+    <p class="note">Attaque : double 1, triple 2, quadruple 4, T-spin simple 2, double 4, triple 6. Back-to-back +1, le combo multiplie, perfect clear +10.</p>
+    <p class="note">La couleur persiste : un accord riche colore les lignes suivantes puis s’estompe d’un cran toutes les 3 secondes. Chaque ligne en combo l’enrichit encore, une T-spin sans ligne la charge, et tant que le back-to-back tient elle ne descend pas sous la septième. Chaque ligne joue l’accord sur lequel marche la basse ; en combo, la grille avance d’une quinte : I, IV, viiø, iii, vi, ii, V, puis I.</p>
+    <h3>Touches</h3>
+    <p class="note">Clique sur une action puis appuie sur la nouvelle touche. M coupe le son.</p>
+    <div class="keys" id="keys"></div>
+    <button id="bDef" type="button" class="ghost">Touches par défaut</button>
+  </div>
+</div>
+
+<script src="tetrade.js"></script>
+</body>
+</html>
