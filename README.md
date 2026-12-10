@@ -1,4 +1,4 @@
-# Tetrazz
+## Tetrazz
 
 Un jeu de blocs avec la maniabilité des jeux compétitifs modernes. Chaque ligne effacée joue un accord en do majeur. Plus l'attaque est forte, plus l'accord est riche, et sa couleur passe aux lignes suivantes.
 
