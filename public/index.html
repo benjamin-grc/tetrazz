@@ -23,8 +23,10 @@
 <header class="nav">
   <div class="nav-in">
     <a class="logo" href="/" data-link>Tetrazz</a>
-    <nav class="links" aria-label="Navigation principale">
+    <nav class="links nav-main" aria-label="Navigation principale">
       <a href="/classement" data-link data-nav="classement">Classement</a>
+    </nav>
+    <nav class="links nav-modes" aria-label="Modes de jeu">
       <a href="/40-lignes" data-link data-nav="sprint">40 lignes</a>
       <a href="/blitz" data-link data-nav="blitz">Blitz</a>
       <a href="/zen" data-link data-nav="zen">Zen</a>
@@ -167,6 +169,9 @@
             <h3>Son</h3>
             <div class="rg"><label for="sVol">Piano</label><output id="oVol"></output><input type="range" id="sVol" min="0" max="100" step="1"></div>
             <div class="rg"><label for="sDrum">Batterie</label><output id="oDrum"></output><input type="range" id="sDrum" min="0" max="100" step="1"></div>
+            <h3>Affichage</h3>
+            <label class="chk" for="cPiano"><input type="checkbox" id="cPiano"><span>Afficher le piano pendant la partie</span></label>
+            <p class="note">Masqué, le piano laisse plus de place au plateau sur téléphone. Le nom de l’accord et la jauge Couleur restent affichés.</p>
           </div>
           <div>
             <h3>Touches</h3>

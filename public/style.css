@@ -27,7 +27,8 @@ h1,h2,h3{font-weight:700;letter-spacing:-.01em;line-height:1.1}
 .links a{padding:0 12px;color:var(--mute);font-weight:500}
 .links a:hover{color:var(--ink)}
 .links a[aria-current=page]{color:var(--ink);border-bottom-color:var(--ink)}
-.nav-me{margin-left:auto;gap:10px;font-weight:500}
+.nav-modes{margin-left:auto}
+.nav-me{gap:10px;font-weight:500}
 .nav-me[aria-current=page]{border-bottom-color:var(--ink)}
 .nav-me.out #navName{border:1px solid var(--ink);padding:6px 14px;line-height:1.2}
 .nav-me.out:hover #navName{background:var(--ink);color:var(--bg)}
@@ -150,6 +151,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;background:var(--ink)
 .kr button:hover{border-color:var(--ink)}
 .kr button.wait{border-color:var(--ink);background:var(--ink);color:var(--bg)}
 .ghost{margin-top:16px}
+.chk{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:500;cursor:pointer}
+.chk input{-webkit-appearance:none;appearance:none;flex:none;width:20px;height:20px;margin:0;border:1px solid var(--ink);background:var(--bg);display:grid;place-items:center;cursor:pointer}
+.chk input:checked{background:var(--ink)}
+.chk input:checked::after{content:"";width:10px;height:5px;border:solid var(--bg);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
 
 /* ─── Jeu ─── */
 .view-play{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
@@ -234,9 +239,13 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;background:var(--ink)
 
 /* ─── Téléphone ─── */
 @media (max-width:699px){
-.nav-in{height:auto;flex-wrap:wrap;gap:0 16px}
-.logo,.nav-me{height:52px}
-.links{order:3;flex:1 1 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid var(--line);margin-left:calc(-1 * var(--gut));margin-right:calc(-1 * var(--gut))}
+/* deux rangées : logo et profil, puis Classement | 40 lignes | Blitz | Zen sur toute la largeur */
+.nav-in{height:auto;display:grid;grid-template-columns:calc((100% + 2 * var(--gut)) / 4 - var(--gut)) minmax(0,1fr);gap:0}
+.logo{grid-row:1;grid-column:1/-1;justify-self:start;height:52px}
+.nav-me{grid-row:1;grid-column:1/-1;justify-self:end;height:52px}
+.links{grid-row:2;display:grid;gap:0;border-top:1px solid var(--line)}
+.nav-main{grid-column:1;margin-left:calc(-1 * var(--gut))}
+.nav-modes{grid-column:2;grid-template-columns:repeat(3,minmax(0,1fr));margin-left:0;margin-right:calc(-1 * var(--gut))}
 .links a{justify-content:center;height:44px;padding:0 4px;font-size:15px}
 .playbar{padding-block:8px}
 .playbar h1{font-size:18px}

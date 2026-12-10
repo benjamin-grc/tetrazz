@@ -29,6 +29,7 @@ Le design est sobre : police Ubuntu, angles droits partout, couleurs des pièces
   - tirage par sac de 7, réserve, 5 pièces d'aperçu et pièce fantôme ;
   - délai de verrouillage de 500 ms, que les mouvements relancent jusqu'à 15 fois ;
   - DAS, ARR et vitesse de chute douce réglables dans le profil ;
+  - piano affiché ou masqué pendant la partie, au choix dans le profil ;
   - touches réassignables.
 - **Score** : barème officiel, avec T-spin, T-spin mini, back-to-back, combos et perfect clear.
 - **Statistiques** : attaque, APM et PPS.

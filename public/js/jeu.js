@@ -47,7 +47,7 @@ function voiceLead(ch,prev){
   for(const m of opts[i]){if(cur.length&&Math.max(m,...cur)-Math.min(m,...cur)>24)continue;cur.push(m);rec(i+1);cur.pop()}})(0);
  return best||[60,64,67]}
 
-let P={das:133,arr:17,sdf:20,vol:70,drum:45,bg:0,mute:false,keys:JSON.parse(JSON.stringify(DEF)),labels:{}};
+let P={das:133,arr:17,sdf:20,vol:70,drum:45,bg:0,mute:false,piano:true,keys:JSON.parse(JSON.stringify(DEF)),labels:{}};
 try{const s=JSON.parse(localStorage.getItem('tetrazz-p')||'null');if(s)P={...P,...s,keys:{...JSON.parse(JSON.stringify(DEF)),...(s.keys||{})},labels:s.labels||{}}}catch(e){}
 const saveP=()=>{try{localStorage.setItem('tetrazz-p',JSON.stringify(P))}catch(e){}};
 if(!P.bass0){P.bg=0;P.bass0=true;saveP()} // walking bass retirée : coupée une fois pour toutes, le curseur peut la remettre
@@ -461,7 +461,10 @@ $('#bDef').addEventListener('click',()=>{P.keys=JSON.parse(JSON.stringify(DEF));
 const SL={das:['sDas','oDas',v=>v+' ms'],arr:['sArr','oArr',v=>v+' ms'],sdf:['sSdf','oSdf',v=>v>=41?'instantanée':v+'×'],vol:['sVol','oVol',v=>v+' %'],drum:['sDrum','oDrum',v=>v+' %']};
 for(const k in SL){const [i,o,f]=SL[k];$('#'+i).addEventListener('input',e=>{P[k]=+e.target.value;$('#'+o).textContent=f(P[k]);
  if(k==='vol'&&bus)bus.gain.value=P.vol/100;if(k==='drum'&&dBus){dBus.gain.value=P.drum/100;const n=performance.now();if(n-(SL.t||0)>220){SL.t=n;drum('ride',true)}}saveP()})}
-function settingsUI(){for(const k in SL){const [i,o,f]=SL[k];$('#'+i).value=P[k];$('#'+o).textContent=f(P[k])}renderKeys();muteUI()}
+function settingsUI(){for(const k in SL){const [i,o,f]=SL[k];$('#'+i).value=P[k];$('#'+o).textContent=f(P[k])}$('#cPiano').checked=P.piano!==false;applyPiano();renderKeys();muteUI()}
+// le piano peut être masqué pendant la partie : le plateau récupère la place
+function applyPiano(){$('#piano').hidden=P.piano===false;if(active)layout()}
+$('#cPiano').addEventListener('change',e=>{P.piano=e.target.checked;saveP();applyPiano()});
 
 /* ---------- clavier ---------- */
 addEventListener('keydown',e=>{
