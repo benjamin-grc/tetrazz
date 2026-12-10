@@ -95,10 +95,9 @@ Tous les sons sont synthétisés en direct avec la Web Audio API.
 - **Grille** : en combo, les accords descendent le cycle des quintes : I, IV, viiø, iii, vi, ii, V.
 - **Conduite des voix** : chaque accord est placé au plus près du précédent, comme sous les doigts d'un pianiste.
 - **Cadence** : quand un combo s'arrête, la phrase se résout sur Do. C'est un V–I après un combo court, et un ii–V–I à partir de 4 lignes, avec une substitution tritonique quand la couleur est haute.
-- **Swing** : tout est calé sur une grille swing à 150 BPM, qui accélère avec le niveau en Blitz. Les accords tombent sur la croche swing suivante, la batterie sur le triolet suivant.
-- **Batterie** : chaque pièce posée joue la ride, le charleston ou les balais, selon l'endroit de la mesure où elle tombe. Une grosse attaque déclenche la cymbale crash.
-- **Chute instantanée** : un coup sec joué tout de suite, hors grille swing. Il mêle un grave qui plonge, un claquement et un « tok » de bois accordé sur l'accord en cours, et il est plus appuyé quand la pièce tombe de haut. À l'écran, une traînée suit la pièce et le plateau tressaille légèrement, sauf si l'appareil demande moins d'animations.
-- **Arpèges** : réservés aux très grosses attaques, de 6 lignes ou plus, et aux perfect clears.
+- **Swing** : les accords sont calés sur une grille swing à 150 BPM, qui accélère avec le niveau en Blitz. Chaque accord tombe sur la croche swing suivante.
+- **Baguettes** : chaque pièce posée fait un « clac » discret de baguettes, comme un batteur qui les frappe l'une contre l'autre. Le clac est plus net pour une chute instantanée, et le décompte de départ se fait aussi aux baguettes. Le curseur Baguettes des réglages règle son volume.
+- **Chute instantanée** : le clac part tout de suite, hors grille swing. À l'écran, une traînée suit la pièce et le plateau tressaille légèrement, sauf si l'appareil demande moins d'animations.
 
 ## Structure
 
