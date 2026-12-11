@@ -125,7 +125,7 @@ Tous les sons sont synthétisés en direct avec la Web Audio API.
 - **Jauge Série** : elle montre où en est la série de lignes, et se remplit à la 10e.
 - **Fin de série** : quand une série d'au moins trois lignes s'arrête, l'accord de Do se pose doucement.
 - **Conduite des voix** : chaque accord est placé au plus près du précédent, comme sous les doigts d'un pianiste.
-- **À l'écran** : en combo, un compteur grossit à côté du plateau, et le contour du plateau prend la couleur laiton, de plus en plus épais.
+- **À l'écran** : en combo, un compteur grossit à côté du plateau, et le contour du plateau prend la couleur vert d'eau, de plus en plus épais.
 - **Swing** : les accords sont calés sur une grille swing à 150 BPM, qui accélère avec le niveau en Blitz. Chaque accord tombe sur la croche swing suivante.
 - **Baguettes** : chaque pièce posée fait un « clac » discret de baguettes, comme un batteur qui les frappe l'une contre l'autre. Le clac est plus net pour une chute instantanée, et le décompte de départ se fait aussi aux baguettes. Le curseur Baguettes des réglages règle son volume.
 - **Chute instantanée** : le clac part tout de suite, hors grille swing. À l'écran, une traînée suit la pièce et le plateau tressaille légèrement, sauf si l'appareil demande moins d'animations.
