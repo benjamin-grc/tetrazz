@@ -24,9 +24,9 @@ La police est Ubuntu, sans aucun arrondi. Le thème suit l'appareil, et le lien 
 
 ## Les titres
 
-Le record aux 40 lignes donne au joueur un titre et la couleur de son pseudo, partout sur le site.
+Le record aux 40 lignes donne au joueur un titre, la couleur de son pseudo et une pièce dessinée devant son pseudo, partout sur le site. Chaque titre prend la couleur de sa pièce.
 
-| Titre | Couleur | Record 40 lignes |
+| Titre | Pièce et couleur | Record 40 lignes |
 |---|---|---|
 | Initié | jaune, comme le O | aucun, ou 3:00 et plus |
 | Apprenti | orange, comme le L | sous 3:00 |

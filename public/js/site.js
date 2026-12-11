@@ -17,9 +17,14 @@ const USER_RE=/^[A-Za-z0-9_-]{3,16}$/;
 const TITLES=[[Infinity,'Initié'],[180000,'Apprenti'],[120000,'Adepte'],[80000,'Expert'],[60000,'Vétéran'],[40000,'Maître'],[30000,'Grand Maître']];
 const lvl=best=>{let n=0;if(best>0)for(let i=1;i<TITLES.length;i++)if(best<TITLES[i][0])n=i;return n};
 const titleOf=best=>TITLES[lvl(best)][1];
-const nameHTML=(name,best,link=true)=>link
- ?`<a class="nm lv${lvl(best)}" href="/joueur/${encodeURIComponent(name)}" data-link title="${esc(titleOf(best))}">${esc(name)}</a>`
- :`<span class="nm lv${lvl(best)}">${esc(name)}</span>`;
+// la pièce de chaque titre, d'Initié (O) à Grand Maître (T), dessinée devant le pseudo dans la couleur du titre
+const PIECES=[['O',[[1,0],[2,0],[1,1],[2,1]]],['L',[[2,0],[0,1],[1,1],[2,1]]],['S',[[1,0],[2,0],[0,1],[1,1]]],['I',[[0,.5],[1,.5],[2,.5],[3,.5]]],
+ ['J',[[0,0],[0,1],[1,1],[2,1]]],['Z',[[0,0],[1,0],[1,1],[2,1]]],['T',[[1,0],[0,1],[1,1],[2,1]]]];
+const pieceSVG=n=>{const [,cs]=PIECES[n],w=Math.max(...cs.map(c=>c[0]))+1,dx=(4-w)*5;
+ return `<svg class="pc" viewBox="0 0 40 20" aria-hidden="true">${cs.map(([x,y])=>`<rect x="${dx+x*10+.75}" y="${y*10+.75}" width="8.5" height="8.5"/>`).join('')}</svg>`};
+const nameHTML=(name,best,link=true)=>{const n=lvl(best);return link
+ ?`<a class="nm lv${n}" href="/joueur/${encodeURIComponent(name)}" data-link title="${esc(titleOf(best))}">${pieceSVG(n)}${esc(name)}</a>`
+ :`<span class="nm lv${n}" title="${esc(titleOf(best))}">${pieceSVG(n)}${esc(name)}</span>`};
 
 const G=window.TZGame,main=$('#main');
 const CFG=window.TETRAZZ||{};
@@ -362,7 +367,7 @@ G.onResult=async r=>{
   const [b,t]=await Promise.all([tq(r.mode==='sprint'?q.lt('time_ms',v):q.gt('score',v)),tq(sb.from(view).select('username',{count:'exact',head:true}))]);
   if(!b.error)txt=`Enregistré. Ton meilleur ${r.mode==='sprint'?'temps':'score'} est ${ord(b.count+1)}${t.count?' sur '+fmtN(t.count):''}.`}
  const now=ME.stats&&ME.stats.best_sprint,up=r.mode==='sprint'&&now&&lvl(now)>lvl(before);
- const s2=$('#resOnline');if(s2)s2.innerHTML=`${esc(txt)}${up?` Nouveau titre : <span class="nm lv${lvl(now)}">${esc(titleOf(now))}</span>.`:''} <a href="/classement${r.mode==='blitz'?'?mode=blitz':''}" data-link>Voir le classement</a>`};
+ const s2=$('#resOnline');if(s2)s2.innerHTML=`${esc(txt)}${up?` Nouveau titre : <span class="nm lv${lvl(now)}">${pieceSVG(lvl(now))}${esc(titleOf(now))}</span>.`:''} <a href="/classement${r.mode==='blitz'?'?mode=blitz':''}" data-link>Voir le classement</a>`};
 
 /* ---------- progression Zen du compte ---------- */
 let zenLast=0,zenSent='';

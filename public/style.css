@@ -123,6 +123,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--rose
 /* pseudos colorés selon le titre */
 .nm{font-weight:700}
 a.nm:hover{text-decoration:underline}
+.nm .pc{width:1.4em;height:.7em;margin-right:.3em;vertical-align:-.02em;fill:currentColor;overflow:visible}
 .lv0{color:var(--lv0)}.lv1{color:var(--lv1)}.lv2{color:var(--lv2)}.lv3{color:var(--lv3)}
 .lv4{color:var(--lv4)}.lv5{color:var(--lv5)}.lv6{color:var(--lv6)}
 
