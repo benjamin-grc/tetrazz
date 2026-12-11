@@ -27,6 +27,9 @@ let sb=null;
 try{if(CFG.supabaseUrl&&CFG.supabaseKey&&/^https:\/\//.test(CFG.supabaseUrl)&&window.supabase)
  sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}})}catch(e){sb=null}
 const ONLINE=!!sb;
+// langue des e-mails de connexion : celle du navigateur pour l'instant (français ou anglais),
+// celle choisie sur le site quand il sera traduit. Elle est gardée dans les métadonnées du compte.
+const LANG=/^fr\b/i.test(navigator.language||'')?'fr':'en';
 const PROVIDERS={discord:'Discord',google:'Google',github:'GitHub'};
 const providers=(Array.isArray(CFG.providers)?CFG.providers:[]).filter(p=>PROVIDERS[p]);
 // requête Supabase avec un délai maximal de 10 s
@@ -167,7 +170,9 @@ async function setUser(user){
   if(data){G.zenSeed({level:data.zen_level,lines:data.zen_lines,score:data.zen_score});
    const st=await tq(sb.from('player_stats').select('*').eq('user_id',uid).maybeSingle());if(loadedUid===uid&&!st.error)ME.stats=st.data||null}}
  catch(e){ME.loadError=true}
- ME.ready=true;renderNav();refresh()}
+ ME.ready=true;renderNav();refresh();
+ // les prochains e-mails partent dans la dernière langue utilisée
+ if(loadedUid===uid&&(user.user_metadata||{}).lang!==LANG)sb.auth.updateUser({data:{lang:LANG}}).catch(()=>{})}
 function refresh(){if(cur==='profile')renderProfile();else if(cur==='home')renderHome()}
 if(sb)sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>setUser(session?session.user:null))});
 renderNav();
@@ -216,7 +221,7 @@ async function sendCode(raw){
  const email=String(raw||'').trim();
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){Object.assign(AUTH,{email,msg:'Entre une adresse e-mail valide.',err:true});return renderAuth()}
  Object.assign(AUTH,{email,busy:true,msg:'',err:false});renderAuth();
- const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:location.origin+'/profil'}});
+ const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:location.origin+'/profil',data:{lang:LANG}}});
  AUTH.busy=false;
  if(error){AUTH.err=true;AUTH.msg=error.status===429||/rate|seconds/i.test(error.message)?'Trop de demandes d’affilée. Attends une minute avant de redemander un code.':'Envoi impossible : '+error.message}
  else Object.assign(AUTH,{step:'code',sentAt:Date.now(),msg:'',err:false});

@@ -184,7 +184,13 @@ Les règles d'accès sont les suivantes :
 
 Les joueurs se connectent sans mot de passe : ils reçoivent un code à 6 chiffres. Le lien contenu dans le même e-mail marche aussi.
 
-1. Dans **Authentication → Emails**, remplace les modèles **Magic link** et **Confirm signup** par le contenu de `supabase/email-code.html`. C'est ce qui fait apparaître le code dans l'e-mail.
+1. Dans **Authentication → Emails**, remplace les modèles **Magic link** et **Confirm signup** par le contenu de `supabase/email-code.html`. C'est ce qui fait apparaître le code dans l'e-mail. Mets comme objet de ces deux modèles, sur une seule ligne :
+
+   ```
+   {{ if and .Data.lang (eq .Data.lang "fr") }}Ton code Tetrazz : {{ .Token }}{{ else }}Your Tetrazz code: {{ .Token }}{{ end }}
+   ```
+
+   L'e-mail part en français si la langue du compte est le français, en anglais sinon. Le site envoie la langue du navigateur à la création du compte, puis la met à jour à chaque connexion.
 2. Dans **Authentication → URL Configuration** :
    - mets `https://tetrazz.com` dans **Site URL** ;
    - ajoute aux **Redirect URLs** `https://tetrazz.com/profil`, `https://www.tetrazz.com/profil` et `https://tetrazz.<ton-sous-domaine>.workers.dev/profil`.
