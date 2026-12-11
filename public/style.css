@@ -15,9 +15,10 @@
 --field:light-dark(#f6f3f4,#211f20);--grid:light-dark(#ebe6e8,#2b282a);
 --dead:light-dark(#cdc6ca,#48424a);--key:light-dark(#ffffff,#262325);--keyb:light-dark(#d6cfd3,#403a3e);--black:light-dark(#3a3639,#0b0a0b);
 --I:#2bb3c0;--O:#f0b429;--T:#9b5de5;--S:#3fb868;--Z:#e5484d;--J:#3a6ee8;--L:#f28b30;
-/* couleurs des sept titres, de gris à rouge */
---lv0:light-dark(#6b6b6b,#9a9a9a);--lv1:light-dark(#1a7f2a,#4cc05c);--lv2:light-dark(#077891,#3cc3df);--lv3:light-dark(#1f5fd1,#6c9cf0);
---lv4:light-dark(#8e1fa6,#c77ddb);--lv5:light-dark(#a85800,#ffad33);--lv6:light-dark(#c40000,#ff5a5a);
+/* couleurs des sept titres, celles des sept pièces : O, L, S, I, J, Z, puis T (violet) pour Grand Maître.
+   En thème clair, une version plus foncée de la même teinte, pour que le pseudo reste lisible sur fond blanc. */
+--lv0:light-dark(#92690a,var(--O));--lv1:light-dark(#b1590b,var(--L));--lv2:light-dark(#2b7f48,var(--S));--lv3:light-dark(#1d7b84,var(--I));
+--lv4:light-dark(#3167e7,#6f95ef);--lv5:light-dark(#dd1f25,#f0767a);--lv6:light-dark(#904be2,#b58af0);
 --font:"Ubuntu",system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}

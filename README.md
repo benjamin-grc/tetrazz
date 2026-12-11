@@ -28,13 +28,13 @@ Le record aux 40 lignes donne au joueur un titre et la couleur de son pseudo, pa
 
 | Titre | Couleur | Record 40 lignes |
 |---|---|---|
-| Initié | gris | aucun, ou 3:00 et plus |
-| Apprenti | vert | sous 3:00 |
-| Adepte | bleu canard | sous 2:00 |
-| Expert | bleu | sous 1:20 |
-| Vétéran | violet | sous 1:00 |
-| Maître | orange | sous 0:40 |
-| Grand Maître | rouge | sous 0:30 |
+| Initié | jaune, comme le O | aucun, ou 3:00 et plus |
+| Apprenti | orange, comme le L | sous 3:00 |
+| Adepte | vert, comme le S | sous 2:00 |
+| Expert | cyan, comme le I | sous 1:20 |
+| Vétéran | bleu, comme le J | sous 1:00 |
+| Maître | rouge, comme le Z | sous 0:40 |
+| Grand Maître | violet, comme le T | sous 0:30 |
 
 Les seuils sont dans la constante `TITLES` de `public/js/site.js`.
 
