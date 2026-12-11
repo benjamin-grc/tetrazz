@@ -43,6 +43,12 @@
             <div class="brand xl" aria-hidden="true">Tetr<span>azz</span></div>
             <div id="heroArt" aria-hidden="true"></div>
           </div>
+          <table class="site-stats" id="siteStats" hidden>
+            <tr><td id="ssPlayers">—</td><td>joueurs classés</td></tr>
+            <tr><td id="ssGames">—</td><td>parties terminées</td></tr>
+            <tr><td id="ssLines">—</td><td>lignes effacées</td></tr>
+            <tr><td id="ssPieces">—</td><td>pièces posées</td></tr>
+          </table>
         </div>
         <h3 class="tagline">Le jeu de blocs où chaque ligne effacée joue un accord de jazz</h3>
       </div>
@@ -82,6 +88,45 @@
         </div>
       </div>
 
+      <h1>Actualités</h1>
+      <article class="card-p news">
+        <div class="card-h"><h3>Ouverture de Tetrazz</h3><span>10 décembre 2026</span></div>
+        <div class="card-b">
+          <p>Tetrazz est un jeu de blocs à la maniabilité compétitive : rotation SRS et à 180°, sac de 7, réserve, cinq pièces d’aperçu, DAS et ARR réglables. Trois modes sont ouverts : 40 lignes, Blitz et Zen. Avec un compte, tes parties sont enregistrées et ton pseudo entre au classement.</p>
+          <h4>La musique</h4>
+          <p>Chaque ligne effacée joue au piano électrique, dans le médium, calé sur un swing à 150 BPM. Une ligne seule joue une note. Si une autre ligne tombe aussitôt, elle joue la note suivante de la gamme, et ainsi de suite : la série monte la gamme degré par degré, et l’accord s’enrichit jusqu’à la dixième ligne d’affilée.</p>
+          <div class="scroll"><table class="tb tb-left">
+            <tr><th>Ligne</th><th>Ce que joue le piano</th><th>Série de simples</th></tr>
+            <tr><td>1</td><td>Une note</td><td>Do</td></tr>
+            <tr><td>2</td><td>La note suivante</td><td>Ré</td></tr>
+            <tr><td>3 et 4</td><td>L’accord sans quinte : fondamentale, tierce, septième</td><td>Mi m7, Fa maj7</td></tr>
+            <tr><td>5</td><td>+ la neuvième</td><td>Sol 9</td></tr>
+            <tr><td>6</td><td>+ la treizième</td><td>La m11</td></tr>
+            <tr><td>7</td><td>+ la quinte</td><td>Si ø11</td></tr>
+            <tr><td>8 à 10</td><td>L’accord complet, avec la onzième</td><td>Do maj13, Ré m13, Mi m11</td></tr>
+          </table></div>
+          <p>Chaque attaque a son accord de référence. Les petites attaques partent de lui pour monter la gamme. Les grosses attaques jouent leur accord tel quel, complet, où qu’elles tombent dans la série, frappé deux ou trois fois sur le swing comme un « hit » de big band ; le plateau s’illumine et tremble.</p>
+          <table class="tb tb-left">
+            <tr><th>Attaque</th><th>Accord</th></tr>
+            <tr><td>Simple</td><td>part de Do</td></tr>
+            <tr><td>Double</td><td>part de La</td></tr>
+            <tr><td>Triple</td><td>part de Ré</td></tr>
+            <tr><td>Quadruple</td><td>Sol 13, frappé deux fois</td></tr>
+            <tr><td>T-spin mini</td><td>part de Mi</td></tr>
+            <tr><td>T-spin simple</td><td>part de Fa</td></tr>
+            <tr><td>T-spin double</td><td>Mi♭ maj13, frappé deux fois</td></tr>
+            <tr><td>T-spin triple</td><td>La♭ maj13♯11, frappé trois fois</td></tr>
+            <tr><td>Perfect clear</td><td>Do maj13, frappé trois fois</td></tr>
+          </table>
+          <p>Un double joué en 3<sup>e</sup> ligne d’une série part de La et monte de deux degrés : il joue Do. Une note qui frotterait, un demi-ton au-dessus d’une note de l’accord, est remplacée par la onzième ou laissée de côté. Quand une série d’au moins trois lignes s’arrête, l’accord de Do se pose doucement. Chaque pièce posée fait un clac discret de baguettes, plus net pour une chute instantanée.</p>
+          <h4>Les titres</h4>
+          <p>Ton record aux 40 lignes te donne un titre et la couleur de ton pseudo :</p>
+          <p id="titleList" class="title-list"></p>
+          <h4>Les touches</h4>
+          <table class="tb tb-left" id="homeKeys"></table>
+          <p class="muted">Tout se change dans ton profil. Sur téléphone, glisse pour déplacer, touche pour tourner, lance vers le bas pour poser.</p>
+        </div>
+      </article>
     </div>
   </section>
 

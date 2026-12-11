@@ -95,6 +95,7 @@ function renderNav(){
  const rows=['.........I','.........I','..SS..OO.I','.SS...OO.I','OOZZTTTOO.','OOJZZTTOO.','OOJJJTTTL.','OOIIIILLL.'],c=10,g=1;let r='';
  rows.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch!=='.')r+=`<rect x="${x*c}" y="${y*c}" width="${c-g}" height="${c-g}" fill="var(--${ch})"/>`}));
  $('#heroArt').innerHTML=`<svg viewBox="0 0 ${10*c-g} ${rows.length*c-g}">${r}</svg>`})();
+$('#titleList').innerHTML=TITLES.map((t,i)=>`<span class="nm lv${i}">${t[1]}</span><span class="muted small">${i===0?'sans record':'sous '+fmtT(t[0]).replace(/,00$/,'')}</span>`).join(' ');
 
 /* ---------- accueil ---------- */
 function bests(){
@@ -108,10 +109,13 @@ async function renderHome(){
  $('#hbSprint').textContent=b.sprint?fmtT(b.sprint):'—';
  $('#hbBlitz').textContent=b.blitz?fmtN(b.blitz):'—';
  $('#hbZen').textContent=b.zen?`Niveau ${b.zen.level} · ${fmtN(b.zen.lines)} lignes`:'Pas commencée';
- $('#homeLb').hidden=!ONLINE;
+ $('#homeKeys').innerHTML='<tr><th>Action</th><th>Touche</th></tr>'+G.keys().map(([l,k])=>`<tr><td>${esc(l)}</td><td>${esc(k)}</td></tr>`).join('');
+ $('#homeLb').hidden=!ONLINE;$('#siteStats').hidden=!ONLINE;
  if(!ONLINE){$('#recentStrip').hidden=true;return}
- const [rc,ts,tb]=await Promise.all([tq(sb.from('recent_games').select('username,mode,score,time_ms,best_sprint').limit(6)),loadTop('sprint',10),loadTop('blitz',10)]);
+ const [st,rc,ts,tb]=await Promise.all([tq(sb.from('site_stats').select('*').maybeSingle()),tq(sb.from('recent_games').select('username,mode,score,time_ms,best_sprint').limit(6)),loadTop('sprint',10),loadTop('blitz',10)]);
  if(tok!==homeTok||cur!=='home')return;
+ const s=st.data||{};
+ $('#ssPlayers').textContent=fmtN(s.players);$('#ssGames').textContent=fmtN(s.games);$('#ssLines').textContent=fmtN(s.lines);$('#ssPieces').textContent=fmtN(s.pieces);
  const rows=rc.data||[];
  $('#recentStrip').hidden=!rows.length;
  $('#recentStrip').innerHTML='Dernières parties : '+rows.map(g=>`${nameHTML(g.username,g.best_sprint)} <span class="muted">(${g.mode==='sprint'?fmtT(g.time_ms):fmtN(g.score)+' pts'})</span>`).join(' - ');
