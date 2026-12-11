@@ -8,7 +8,7 @@ Le site est statique, sans étape de compilation, et hébergé sur Cloudflare. L
 
 | Adresse | Page |
 |---|---|
-| `/` | Accueil : les trois modes, tes records, le haut du classement, la musique et les touches |
+| `/` | Accueil : les trois modes, tes records, les dernières parties et le haut du classement |
 | `/classement` | Classement 40 lignes et Blitz, avec le meilleur résultat de chaque joueur |
 | `/40-lignes`, `/blitz`, `/zen` | Le jeu |
 | `/profil` | Connexion, choix du pseudo, records, statistiques, dernières parties, réglages, suppression du compte |
