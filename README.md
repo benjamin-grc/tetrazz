@@ -165,7 +165,8 @@ Cloudflare sert `public/` comme site statique. Les requêtes vers ces fichiers s
    - **Nom** : `tetrazz`, le même que dans `wrangler.jsonc`, sinon le build échoue ;
    - **Build command** : `node scripts/config.mjs` ;
    - **Deploy command** : `npx wrangler deploy`, la valeur par défaut.
-3. Clique sur **Save and Deploy**. Le site est servi sur `tetrazz.<ton-sous-domaine>.workers.dev`, et tu peux y brancher ton propre domaine. Ensuite, chaque push sur `main` le redéploie.
+3. Clique sur **Save and Deploy**. Le site est servi sur `tetrazz.<ton-sous-domaine>.workers.dev`. Ensuite, chaque push sur `main` le redéploie.
+4. Le domaine `tetrazz.com` est branché dans le tableau de bord, dans **Workers & Pages → tetrazz → Settings → Domains & Routes**, avec `www.tetrazz.com`. Il n'est pas dans `wrangler.jsonc` : si on y ajoute un jour des `routes`, il faut y mettre ces deux domaines, sinon le déploiement les retire.
 
 ## Comptes et classement avec Supabase
 
@@ -185,8 +186,8 @@ Les joueurs se connectent sans mot de passe : ils reçoivent un code à 6 chiffr
 
 1. Dans **Authentication → Emails**, remplace les modèles **Magic link** et **Confirm signup** par le contenu de `supabase/email-code.html`. C'est ce qui fait apparaître le code dans l'e-mail.
 2. Dans **Authentication → URL Configuration** :
-   - mets l'adresse du site dans **Site URL**, par exemple `https://tetrazz.<ton-sous-domaine>.workers.dev` ;
-   - ajoute `https://<ton-site>/profil` aux **Redirect URLs**.
+   - mets `https://tetrazz.com` dans **Site URL** ;
+   - ajoute aux **Redirect URLs** `https://tetrazz.com/profil`, `https://www.tetrazz.com/profil` et `https://tetrazz.<ton-sous-domaine>.workers.dev/profil`.
 3. **Envoi des e-mails** : le service d'e-mail intégré de Supabase n'envoie qu'aux membres de ton équipe Supabase, et 2 e-mails par heure au plus. Pour ouvrir les comptes au public, Tetrazz passe par Brevo (gratuit jusqu'à 300 e-mails par jour) :
    - dans Brevo, **Senders, Domains & Dedicated IPs** : authentifie ton domaine (enregistrements SPF et DKIM à ajouter dans le DNS), puis crée l'expéditeur `no-reply@<ton-domaine>` ;
    - dans Brevo, **Settings → SMTP & API**, onglet **SMTP** : relève le login SMTP et génère une clé SMTP (pas une clé API) ;
