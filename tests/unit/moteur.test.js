@@ -117,3 +117,14 @@ test('fin de partie : multiplicateur d\'attaque et pluie de déchets après la p
   const dbl = () => { t.board.fill(0); for (let y = H - 2; y < H; y++) t.board[y] = 0b0011111111; t.board[H - 3] = 1; const o = { t: 'O', r: 0, x: 7, y: 0, last: '', kick: -1 }; return lock(t, { ...o, y: dropY(t.board, o) }); };
   assert.equal(dbl().sent, 1); assert.equal(dbl().sent, 2);
 });
+
+test('sac : reste(n) donne les pièces encore à venir dans le sac en cours', () => {
+  const q = bagQueue(7), ref = bagQueue(7), seq = Array.from({ length: 21 }, () => ref.next());
+  for (let d = 0; d < 9; d++) {
+    for (const n of [0, 3, 5]) {
+      const last = d + n, k = last % 7, attendu = k ? seq.slice(last, last + 7 - k) : [...'IJLOSTZ'];
+      assert.deepEqual(q.reste(n), attendu, `tirées ${d}, n ${n}`);
+    }
+    q.next();
+  }
+});

@@ -51,8 +51,14 @@ export function rng(seed) {
 }
 export function bagQueue(seed) {
   const rand = rng(seed), q = [];
+  let drawn = 0;
   const refill = () => { const b = [...TYPES]; for (let i = b.length - 1; i > 0; i--) { const j = (rand() * (i + 1)) | 0; [b[i], b[j]] = [b[j], b[i]]; } q.push(...b); };
-  return { peek(n) { while (q.length < n) refill(); return q.slice(0, n); }, next() { if (!q.length) refill(); return q.shift(); } };
+  return {
+    peek(n) { while (q.length < n) refill(); return q.slice(0, n); },
+    next() { if (!q.length) refill(); drawn++; return q.shift(); },
+    // pièces encore à venir dans le sac en cours une fois les n prochaines sorties (les 7 si ce sac est fini)
+    reste(n) { this.peek(n + 7); const k = (drawn + n) % 7; return k ? q.slice(n, n + 7 - k) : [...TYPES]; },
+  };
 }
 
 // ---------- pièce en jeu ----------

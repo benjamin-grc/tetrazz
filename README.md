@@ -181,7 +181,41 @@ Le futur mode versus se jouera d'abord contre un bot maison. Il est écrit en de
 Pour l'essayer :
 
 - `npm run banc -- solo --pieces 300 --parties 3` : le bot joue seul, sans écran, et donne attaque par pièce, T-spins, quadruples, hauteur max ;
-- `node tools/build-labo.mjs` écrit `dist/labo-bot.html`, une page qui fait jouer deux bots en direct : on voit chaque pièce tourner, glisser et tomber, avec la musique du jeu (le code du son est repris de `jeu.js`, entre les marqueurs `son:début` et `son:fin`). On y règle les niveaux, la vitesse et les poids, et des séries rapides estiment l'écart d'Elo.
+- `node tools/build-labo.mjs` (avec `--cc2 cold_clear_2.wasm` pour y inclure Cold Clear 2, voir plus bas) écrit `dist/labo-bot.html`, une page qui fait jouer deux bots en direct : on voit chaque pièce tourner, glisser et tomber, avec la musique du jeu (le code du son est repris de `jeu.js`, entre les marqueurs `son:début` et `son:fin`). On y règle les niveaux, la vitesse et les poids, et des séries rapides estiment l'écart d'Elo.
+
+### Se mesurer à Cold Clear
+
+[Cold Clear](https://github.com/MinusKelvin/cold-clear) et [Cold Clear 2](https://github.com/MinusKelvin/cold-clear-2), de MinusKelvin, sont les bots open source de référence. Ils parlent le [Tetris Bot Protocol](https://github.com/tetris-bot-protocol/tbp-spec) (TBP) : notre moteur leur envoie l'état du joueur, ils répondent par un coup. Notre moteur reste l'arbitre : il vérifie chaque coup avec nos règles et compte lui-même T-spins, attaque et déchets. Leurs règles sont les nôtres (SRS, apparition, T-spins), sauf la rotation à 180°, qu'ils n'utilisent pas. Pendant les essais, aucun de leurs coups n'a été refusé.
+
+- `tools/tbp-conv.mjs` : conversions entre notre moteur et le TBP ;
+- `tools/tbp.mjs` : lance un bot TBP dans son propre processus et le fait jouer ;
+- `tools/duel-tbp.mjs` : duels sans écran, par exemple `node tools/duel-tbp.mjs --bot …/cold-clear-2 --ms 20 --niveau Fort --parties 20` (`--ms` : temps de réflexion du bot externe par pièce).
+
+Pour les compiler (Rust) :
+
+```
+git clone https://github.com/MinusKelvin/cold-clear-2 && cd cold-clear-2 && cargo build --release
+# Cold Clear 1 : cargo build --release -p cc-tbp (en retirant cc-client du workspace si gitlab.com est injoignable)
+```
+
+Dans le labo, Cold Clear 2 tourne aussi dans le navigateur, compilé en WebAssembly (440 Ko) et lancé dans un worker. `tools/cold-clear-2-web.patch` lui ajoute une petite interface WebAssembly (sans wasm-bindgen) :
+
+```
+cd cold-clear-2 && git apply …/tetrazz/tools/cold-clear-2-web.patch
+RUSTFLAGS="-C link-arg=--allow-undefined" cargo build --release --lib --target wasm32-unknown-unknown
+node tools/build-labo.mjs --cc2 …/target/wasm32-unknown-unknown/release/cold_clear_2.wasm
+```
+
+Premiers résultats (décembre 2026, bot Tetrazz niveau Fort, environ 18 ms par pièce, un seul cœur pour chacun) :
+
+| Adversaire | Temps par pièce | Tetrazz | Adversaire | Attaque par pièce (Tetrazz / adversaire) | Écart d'Elo estimé |
+| --- | --- | --- | --- | --- | --- |
+| Cold Clear 2 | 5 ms | 10 | 0 | 0,57 / 0,66 | Tetrazz devant, très nettement |
+| Cold Clear 2 | 20 ms | 6 | 14 | 0,68 / 0,82 | −150 |
+| Cold Clear | 20 ms | 6 | 14 | 0,67 / 0,77 | −150 |
+| Cold Clear 2 | 100 ms | 4 | 6 | 0,72 / 0,85 | −70 (10 parties seulement) |
+
+À temps égal, Cold Clear attaque environ 20 % de plus par pièce. La fin de partie (attaque qui grossit, pluie de déchets) ajoute du hasard et resserre les écarts : il faudra plus de parties pour un Elo précis.
 
 ## Lancer en local
 

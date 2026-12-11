@@ -88,25 +88,26 @@ canvas{display:block}
   </div>
 
   <section class="panel">
-    <h2>Les poids du bot B</h2>
-    <p class="sub" style="margin:0">Le bot A garde les poids de départ. Change ceux de B, puis lance une série : l'écart d'Elo dit si le changement le rend plus fort. Le duel en direct se met en pause pendant la série.</p>
+    <h2>Séries et réglages</h2>
+    <p class="sub" style="margin:0">Une série joue 10 manches sans affichage, avec les adversaires choisis dans les menus, et estime l'écart d'Elo. Le duel en direct se met en pause pendant la série. Les poids ci-dessous sont ceux du bot B quand c'est notre bot ; le bot A garde les poids de départ.</p>
     <div class="ctl" style="margin-top:12px">
       <button class="btn pri" id="bSerie">Série de 10 manches</button>
       <button class="btn" id="bReset">Poids de départ</button>
-      <span class="sub" style="margin:0">Niveaux pris dans les menus des bots.</span>
+      <label class="sp" for="ccMs" id="ccRow">Réflexion de Cold Clear <input type="number" id="ccMs" min="5" max="2000" step="5" value="20"> ms par pièce</label>
+      <span class="sub" id="ccEtat" style="margin:0"></span>
     </div>
     <div class="res" id="serieRes">Aucune série lancée.</div>
     <div class="bar"><i id="serieBar"></i></div>
     <div class="wgrid" id="weights"></div>
   </section>
 
-  <p class="note">Les deux bots reçoivent la même suite de pièces. Après 100 pièces, la fin de partie commence : l'attaque grossit à chaque pièce et une ligne de déchets arrive toutes les 3 pièces, sinon deux bots de même force ne finiraient jamais. Chaque niveau fixe combien de pièces le bot regarde à l'avance et combien de pistes il garde : Rapide 1 et 4, Normal 2 et 10, Fort 3 et 16, Maximum 4 et 24.</p>
+  <p class="note">Les deux bots reçoivent la même suite de pièces. Après 100 pièces, la fin de partie commence : l'attaque grossit à chaque pièce et une ligne de déchets arrive toutes les 3 pièces, sinon deux bots de même force ne finiraient jamais. Chaque niveau fixe combien de pièces le bot regarde à l'avance et combien de pistes il garde : Rapide 1 et 4, Normal 2 et 10, Fort 3 et 16, Maximum 4 et 24. Cold Clear 2 est le bot open source de MinusKelvin (licence MIT ou Apache 2.0), compilé ici en WebAssembly et branché par le Tetris Bot Protocol ; notre moteur fait l'arbitre, et il réfléchit sur un seul cœur pendant le temps choisi. Notre bot réfléchit environ 15 à 20 ms par pièce au niveau Fort.</p>
 </div>
 
 <script>
 const TZ = (() => {
 /*MODULES*/
-return { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir };
+return { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, etatTBP, placementDe };
 })();
 // le son du jeu, repris tel quel de jeu.js : piano électrique, accords des lignes, baguettes
 const SON = (() => {
@@ -118,8 +119,75 @@ const $ = (sel) => (target && (sel === '#chN' ? target.name : target.deg)) || {}
 /*SON*/
 return { ensureAudio, sticks, playClear, cadence, playSpin, attackKey, bgTick, bgReset, BIG, ac: () => AC, setTarget: (t) => { target = t; } };
 })();
+// ---------- Cold Clear 2, compilé en WebAssembly ----------
+// le binaire est inséré ici par tools/build-labo.mjs (vide s'il n'a pas été fourni)
+const CC2_WASM = '/*CC2*/';
+// le cœur : messages TBP en JSON vers le bot, réflexion par tranches, lecture du coup proposé
+function ccCore(ex) {
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  let run = false, nodes = 0;
+  return {
+    msg(json) {
+      const b = enc.encode(json), p = ex.cc_alloc(b.length);
+      new Uint8Array(ex.memory.buffer, p, b.length).set(b); ex.cc_message(p, b.length); ex.cc_free(p, b.length);
+      const t = JSON.parse(json).type; if (t === 'start') { run = true; nodes = 0; } else if (t === 'stop') run = false;
+    },
+    work(ms) { if (!run) return; const t = performance.now(); do nodes += ex.cc_work(4); while (performance.now() - t < ms); },
+    suggest() { const n = ex.cc_suggest(), s = JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.cc_out(), n).slice())); s.nodes = nodes; nodes = 0; return s; },
+    get running() { return run; },
+  };
+}
+// dans un worker, Cold Clear réfléchit en continu sans ralentir la page
+const CC_WORKER = `const ccCore = ${ccCore.toString()};
+let core = null;
+onmessage = async (e) => {
+  const m = e.data;
+  try {
+    if (m.module) { const inst = await WebAssembly.instantiate(m.module, { env: { now: () => performance.now() } }); core = ccCore(inst.exports); postMessage({ ready: true }); loop(); }
+    else if (m.tbp) core.msg(m.tbp);
+    else if (m.suggest) postMessage({ suggestion: core.suggest() });
+  } catch (err) { postMessage({ error: String(err) }); }
+};
+const ch = new MessageChannel(); ch.port1.onmessage = loop;
+function loop() { if (core && core.running) { core.work(6); ch.port2.postMessage(0); } else setTimeout(loop, 15); }`;
+let ccModule = null;
+const ccCompile = () => ccModule || (ccModule = WebAssembly.compile(Uint8Array.from(atob(CC2_WASM), (c) => c.charCodeAt(0))));
+class ColdClear {
+  constructor() {
+    this.synced = false; this.refus = 0; this.nodes = 0; this.coups = 0; this.pending = null;
+    this.ready = this.boot();
+  }
+  async boot() {
+    const mod = await ccCompile();
+    try {
+      const w = new Worker(URL.createObjectURL(new Blob([CC_WORKER], { type: 'text/javascript' })));
+      await new Promise((ok, ko) => {
+        const t = setTimeout(() => ko(new Error('worker muet')), 4000);
+        w.onmessage = (e) => { clearTimeout(t); e.data.ready ? ok() : ko(new Error(e.data.error)); };
+        w.onerror = (e) => { clearTimeout(t); ko(e); };
+        w.postMessage({ module: mod });
+      });
+      w.onmessage = (e) => { if (e.data.suggestion && this.pending) { const p = this.pending; this.pending = null; p(e.data.suggestion); } };
+      this.w = w; this.mode = 'worker';
+    } catch (err) {
+      // sans worker : Cold Clear réfléchit sur la page elle-même, par petites tranches
+      this.core = ccCore((await WebAssembly.instantiate(mod, { env: { now: () => performance.now() } })).exports); this.mode = 'page';
+    }
+  }
+  tbp(m) { const j = JSON.stringify(m); if (this.w) this.w.postMessage({ tbp: j }); else this.core.msg(j); }
+  suggest() {
+    const done = (s) => { this.nodes += s.nodes || 0; this.coups++; return s; };
+    if (!this.w) return Promise.resolve(done(this.core.suggest()));
+    return new Promise((ok) => { this.pending = (s) => ok(done(s)); this.w.postMessage({ suggest: 1 }); });
+  }
+  // laisse réfléchir ms millisecondes (sans worker, la réflexion se fait ici même)
+  async think(ms) { if (ms <= 0) return; if (this.w) await new Promise((ok) => setTimeout(ok, ms)); else this.core.work(ms); }
+  pump(ms) { if (this.core) this.core.work(ms); }
+  close() { if (this.w) this.w.terminate(); this.w = null; this.core = null; }
+}
+
 {
-const { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir } = TZ;
+const { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, etatTBP, placementDe } = TZ;
 const ROW0 = TOP - 2, ROWS = VIS + 2; // on montre aussi les 2 lignes cachées où les pièces apparaissent
 const $ = (s) => document.querySelector(s);
 const LEVELS = { Rapide: { profondeur: 1, largeur: 4 }, Normal: { profondeur: 2, largeur: 10 }, Fort: { profondeur: 3, largeur: 16 }, Maximum: { profondeur: 4, largeur: 24 } };
@@ -154,7 +222,7 @@ let pal, ui;
 const COLORS = () => { pal = ['', ...TYPES.split('').map(css), css('G')]; ui = { well: css('well'), grid: css('grid'), brick: css('brick') }; };
 COLORS();
 function makeView(el, name, lvl) {
-  el.innerHTML = `<div class="who"><b>${name}</b><select aria-label="Niveau du ${name}">${Object.keys(LEVELS).map((l) => `<option${l === lvl ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+  el.innerHTML = `<div class="who"><b>${name}</b><select aria-label="Niveau du ${name}">${Object.keys(LEVELS).map((l) => `<option${l === lvl ? ' selected' : ''}>${l}</option>`).join('')}${CC2_WASM.length > 100 ? '<option value="CC2">Cold Clear 2</option>' : ''}</select></div>
     <div class="stage"><div class="side">Réserve<canvas class="hold"></canvas></div><div class="board"><canvas class="main"></canvas><div class="ko" hidden>KO</div></div><div class="side">Suivantes<canvas class="next"></canvas></div></div>
     <div class="flash" aria-live="polite"></div><div class="chord"><b></b> <span></span></div><div class="stats"></div>`;
   return { el, sel: el.querySelector('select'), main: el.querySelector('.main'), hold: el.querySelector('.hold'), next: el.querySelector('.next'), ko: el.querySelector('.ko'), flash: el.querySelector('.flash'),
@@ -235,29 +303,78 @@ function tour(s, opts, rand) {
 }
 // en direct, la pièce fait à l'écran les gestes trouvés par le bot : tourner, glisser, descendre, puis chute instantanée
 const ACT = { gauche: (b, p) => move(b, p, -1), droite: (b, p) => move(b, p, 1), horaire: (b, p) => rotate(b, p, 1), antihoraire: (b, p) => rotate(b, p, -1), 180: (b, p) => rotate(b, p, 2), bas: (b, p) => down(b, p) };
-function startPiece(P, i, t0) {
-  const s = P.s, v = i ? VB : VA;
-  if (mode === 'duel') finDePartie(s, game.rand);
+const isCC = (i) => (i ? VB : VA).sel.value === 'CC2';
+const ccs = [null, null];
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+let ccMs = 20;
+// notre bot choisit son coup (avec le chemin pour l'animation)
+function choixTZ(s, opts) {
   const pend = s.garbage.reduce((a, g) => a + g[0], 0);
-  const c = reflechir({ board: s.board, cur: s.cur.t, hold: s.hold, queue: s.queue.peek(5), b2b: s.b2b, combo: s.combo, canHold: s.canHold, garbage: pend }, optsOf(v, i ? poidsB : POIDS));
-  if (!c) { s.dead = true; return; }
+  const c = reflechir({ board: s.board, cur: s.cur.t, hold: s.hold, queue: s.queue.peek(5), b2b: s.b2b, combo: s.combo, canHold: s.canHold, garbage: pend }, opts);
+  if (!c) { s.dead = true; return null; }
   if (c.hold) hold(s);
-  if (s.dead) return;
-  const pl = c.placement, path = pl.path || [], D = 1000 / pps;
+  return s.dead ? null : c.placement;
+}
+// le coup de Cold Clear, vérifié par nos règles ; refusé, c'est notre bot (Rapide) qui joue à sa place
+function coupCC(cc, s, sug, avecChemin) {
+  const mv = sug.moves && sug.moves[0];
+  if (!mv) { s.dead = true; return null; }
+  const viaHold = mv.location.type !== s.cur.t, holdVide = !s.hold;
+  if (viaHold) { hold(s); if (s.dead) return null; }
+  const pl = s.cur.t === mv.location.type ? placementDe(s.board, mv, avecChemin) : null;
+  if (!pl) { cc.refus++; cc.synced = false; const p = choixTZ(s, LEVELS.Rapide); return p && { pl: p }; }
+  return { pl, mv, n: viaHold && holdVide ? 2 : 1 };
+}
+// après la pose : on dit à Cold Clear ce qui s'est passé, ou on lui renverra tout l'état
+function suiteCC(cc, s, coup, r, montee) {
+  if (!coup.mv || s.dead || montee) { cc.synced = false; return; }
+  cc.tbp({ type: 'play', move: coup.mv });
+  const vus = [s.cur.t, ...s.queue.peek(5)];
+  for (const t of vus.slice(vus.length - coup.n)) cc.tbp({ type: 'new_piece', piece: t });
+  cc.t0 = performance.now();
+}
+function demarrerCC(cc, s) { if (!cc.synced) { cc.tbp({ type: 'stop' }); cc.tbp(etatTBP(s)); cc.synced = true; cc.t0 = performance.now(); } }
+function beginAnim(P, pl, t0, coup) {
+  const s = P.s, path = pl.path || [], D = 1000 / pps;
   const w = path.map((a) => (a === 'bas' ? 0.3 : 1)), tot = w.reduce((a, b) => a + b, 0);
   const unit = Math.min(90, (D * 0.6) / (tot + 1));
   let t = t0 + Math.min(110, D * 0.12); const times = [];
   for (const x of w) { t += unit * x; times.push(t); }
-  P.anim = { p: { ...s.cur }, path, times, i: 0, dropAt: t + unit, pl, prevCombo: s.combo };
-  P.next = t0 + D;
+  P.anim = { p: { ...s.cur }, path, times, i: 0, dropAt: t + unit, pl, prevCombo: s.combo, coup };
+}
+function startPiece(P, i, t0) {
+  const s = P.s, v = i ? VB : VA;
+  if (mode === 'duel') finDePartie(s, game.rand);
+  P.next = t0 + 1000 / pps;
+  if (isCC(i)) {
+    // Cold Clear réfléchit dans son worker : on lui demande son coup après le temps choisi
+    const cc = ccs[i] || (ccs[i] = new ColdClear()), G = game;
+    P.wait = true;
+    cc.ready.then(async () => {
+      if (game !== G) return;
+      demarrerCC(cc, s);
+      await cc.think(Math.min(ccMs, 600 / pps) - (performance.now() - cc.t0));
+      const sug = await cc.suggest();
+      if (game === G) P.reply = sug;
+    }).catch(() => { ccIndispo(i); P.wait = false; });
+    return;
+  }
+  const pl = choixTZ(s, optsOf(v, i ? poidsB : POIDS));
+  if (pl) beginAnim(P, pl, P.next - 1000 / pps, null);
+}
+function replyCC(P, i, now) {
+  const sug = P.reply; P.reply = null; P.wait = false;
+  const coup = coupCC(ccs[i], P.s, sug, true);
+  if (coup) beginAnim(P, coup.pl, now, coup);
 }
 function advance(P, i, now) {
   const A = P.anim, s = P.s, v = i ? VB : VA;
   while (A.i < A.path.length && now >= A.times[A.i]) { const q = ACT[A.path[A.i]](s.board, A.p); if (q) A.p = q; A.i++; }
   if (now < A.dropAt) return;
-  const pl = A.pl, dist = Math.max(0, pl.y - A.p.y);
+  const pl = A.pl, dist = Math.max(0, pl.y - A.p.y), pend = s.garbage.length;
   const r = lock(s, { t: pl.t, r: pl.r, x: pl.x, y: pl.y, last: pl.ts ? 'rot' : 'drop', kick: pl.ts === 2 ? 4 : 0 }, game.rand);
   P.anim = null;
+  if (A.coup && ccs[i]) suiteCC(ccs[i], s, A.coup, r, !r.lines && pend > 0);
   const key = r.lines ? SON.attackKey(r.lines, r.ts, r.pc) : '';
   if (SON.BIG[key]) v.bigAt = now;
   if (son === i && SON.ac()) {
@@ -274,6 +391,7 @@ function newGame() {
   game = { seed, rand: rng(seed ^ 0x5bd1e995), over: false, players: [newPlayer(seed), newPlayer(seed)].map((s) => ({ s, next: performance.now() + 400, anim: null })) };
   VA.ko.hidden = VB.ko.hidden = true; VA.flash.textContent = VB.flash.textContent = '';
   for (const v of [VA, VB]) v.chN.textContent = v.chD.textContent = '';
+  for (const cc of ccs) if (cc) cc.synced = false;
   SON.bgReset();
 }
 function step(now) {
@@ -281,8 +399,9 @@ function step(now) {
     const list = mode === 'solo' ? [0] : [0, 1];
     for (const i of list) {
       const P = game.players[i]; if (P.s.dead || game.over) continue;
-      if (!P.anim && now - P.next > 1000) P.next = now; // rattrapage après une pause de l'onglet
-      if (!P.anim && now >= P.next) startPiece(P, i, P.next);
+      if (!P.anim && !P.wait && now - P.next > 1000) P.next = now; // rattrapage après une pause de l'onglet
+      if (!P.anim && !P.wait && now >= P.next) startPiece(P, i, P.next);
+      if (P.reply) replyCC(P, i, now);
       if (P.anim) advance(P, i, now);
       if (P.s.dead) {
         P.anim = null; (i ? VB : VA).ko.hidden = false;
@@ -291,6 +410,7 @@ function step(now) {
       }
     }
   }
+  if (!paused) for (const cc of ccs) if (cc && cc.mode === 'page') cc.pump(5);
   if (son >= 0 && SON.ac()) SON.bgTick();
   $('#sonHint').hidden = son < 0 || (SON.ac() && SON.ac().state === 'running');
   if (game && mode === 'duel') {
@@ -326,6 +446,25 @@ for (const b of document.querySelectorAll('[data-son]')) b.onclick = () => setSo
 const unlock = () => { if (son >= 0) SON.ensureAudio(); };
 addEventListener('pointerdown', unlock, { capture: true, passive: true });
 addEventListener('keydown', unlock, { capture: true });
+// changer d'adversaire relance une manche ; Cold Clear se charge à la demande
+function ccIndispo(i) {
+  (i ? VB : VA).sel.value = 'Fort'; if (ccs[i]) { ccs[i].close(); ccs[i] = null; }
+  $('#ccEtat').textContent = 'Cold Clear ne peut pas tourner dans ce navigateur ici (WebAssembly bloqué). Ouvre le fichier HTML directement.';
+}
+function majCC() {
+  const any = isCC(0) || isCC(1);
+  $('#ccRow').hidden = !any;
+  if (!any) { $('#ccEtat').textContent = ''; return; }
+  const c = ccs.find((x) => x);
+  $('#ccEtat').textContent = c && c.mode ? (c.mode === 'worker' ? 'Cold Clear 2 prêt.' : 'Cold Clear 2 prêt (sans worker : il réfléchit moins vite).') : 'Chargement de Cold Clear 2…';
+}
+for (const [i, v] of [[0, VA], [1, VB]]) v.sel.addEventListener('change', () => {
+  if (!isCC(i) && ccs[i]) { ccs[i].close(); ccs[i] = null; }
+  if (isCC(i) && !ccs[i]) { ccs[i] = new ColdClear(); ccs[i].ready.then(majCC, () => ccIndispo(i)); }
+  majCC(); newGame();
+});
+$('#ccMs').addEventListener('input', (e) => { const v = +e.target.value; if (v >= 1) ccMs = v; });
+majCC();
 $('#mDuel').onclick = () => setMode('duel');
 $('#mSolo').onclick = () => setMode('solo');
 $('#speed').oninput = (e) => { pps = +e.target.value; $('#speedV').textContent = fmt(pps, pps % 1 ? 1 : 0) + ' pièces/s'; };
@@ -341,26 +480,43 @@ $('#bSerie').onclick = async () => {
   if (serieOn) return; serieOn = true; $('#bSerie').disabled = true;
   const wasPaused = paused; pause(); $('#bPause').disabled = true;
   const N = 10, oA = optsOf(VA, POIDS), oB = optsOf(VB, poidsB); let w = 0, l = 0, d = 0;
+  const cA = isCC(0) ? ccs[0] : null, cB = isCC(1) ? ccs[1] : null;
+  try { for (const c of [cA, cB]) if (c) await c.ready; } catch (_) { serieOn = false; $('#bSerie').disabled = false; $('#bPause').disabled = false; if (!wasPaused) resume(); return; }
   for (let g = 0; g < N; g++) {
     const seed = (Math.random() * 1e9) | 0, rand = rng(seed + 11), A = newPlayer(seed), B = newPlayer(seed);
-    const order = g % 2 ? [[B, A, oB], [A, B, oA]] : [[A, B, oA], [B, A, oB]];
+    for (const c of [cA, cB]) if (c) c.synced = false;
+    const order = g % 2 ? [[B, A, oB, cB], [A, B, oA, cA]] : [[A, B, oA, cA], [B, A, oB, cB]];
     let res = null;
     for (let i = 0; i < 1200 && !res; i++) {
-      for (const [me, op, o] of order) {
+      for (const [me, op, o, cc] of order) {
         finDePartie(me, rand);
-        const { r } = tour(me, o, rand);
+        let r = null;
+        if (cc) r = await tourCC(cc, me, rand);
+        else r = tour(me, o, rand).r;
         if (me.dead) { res = me === A ? 'B' : 'A'; break; }
         if (r && r.sent) receive(op, r.sent, (rand() * 10) | 0);
       }
-      if (i % 6 === 5) await new Promise((ok) => setTimeout(ok, 0));
+      if (!cA && !cB && i % 6 === 5) await sleep(0);
     }
     if (res === 'B') w++; else if (res === 'A') l++; else d++;
     $('#serieBar').style.width = ((g + 1) / N * 100) + '%';
     $('#serieRes').innerHTML = resText(w, l, d, g + 1, N);
   }
   serieOn = false; $('#bSerie').disabled = false; $('#bPause').disabled = false;
+  for (const c of ccs) if (c) c.synced = false;
   if (!wasPaused) resume();
 };
+// un tour de Cold Clear sans affichage, comme dans tools/tbp.mjs
+async function tourCC(cc, s, rand) {
+  demarrerCC(cc, s);
+  await cc.think(ccMs - (performance.now() - cc.t0));
+  const coup = coupCC(cc, s, await cc.suggest(), false);
+  if (!coup) return null;
+  const pl = coup.pl, pend = s.garbage.length;
+  const r = lock(s, { t: pl.t, r: pl.r, x: pl.x, y: pl.y, last: pl.ts ? 'rot' : 'drop', kick: pl.ts === 2 ? 4 : 0 }, rand);
+  suiteCC(cc, s, coup, r, !r.lines && pend > 0);
+  return r;
+}
 function resText(w, l, d, n, N) {
   const p = Math.min(1 - 0.5 / n, Math.max(0.5 / n, (w + d / 2) / n)), elo = -400 * Math.log10(1 / p - 1);
   return `Bot B : <b>${w}</b> victoire${w > 1 ? 's' : ''}, <b>${l}</b> défaite${l > 1 ? 's' : ''}${d ? `, ${d} nul${d > 1 ? 's' : ''}` : ''} sur ${n}${n < N ? ' (en cours)' : ''}. Écart d'Elo estimé : <b>${elo >= 0 ? '+' : ''}${Math.round(elo)}</b>, très approximatif sur ${n} manches.`;
