@@ -11,3 +11,6 @@ src/generated/
 # résultats des tests (npm test)
 test-results/
 playwright-report/
+
+# page du labo du bot (node tools/build-labo.mjs)
+dist/

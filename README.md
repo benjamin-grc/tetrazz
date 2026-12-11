@@ -135,6 +135,8 @@ public/                 les fichiers du site, servis tels quels
   style.css
   js/jeu.js             le jeu : moteur, maniabilité, harmonie, son, rendu
   js/site.js            le site : navigation, accueil, classement, comptes, profils
+  js/moteur.js          les règles sans affichage (module), pour le bot et le futur versus
+  js/bot.js             le bot (module), voir « Le bot »
   vendor/supabase.js    client Supabase 2.119.0, copié tel quel (licence MIT à côté)
   fonts/                Ubuntu et Monocraft, avec leurs licences
   icons/, og.png        icônes de l'application et image d'aperçu des liens partagés
@@ -146,6 +148,7 @@ supabase/schema.sql     tables, règles d'accès, vues de classement, suppressio
 supabase/email-code.html  modèle d'e-mail avec le code de connexion
 wrangler.jsonc          configuration Cloudflare
 tests/                  tests automatiques (voir Tests)
+tools/                  banc d'essai du bot et page « Labo du bot »
 package.json            outils : Wrangler et Playwright, scripts npm
 .github/workflows/      tests et déploiement à chaque envoi sur main
 ```
@@ -167,6 +170,18 @@ C'est aussi là que viendront la validation des scores côté serveur, le versus
 
 Les titres des pages sont écrits deux fois, dans `src/worker.js` et dans `PAGE_TITLES` de `public/js/site.js` (pour la navigation sans rechargement), tout comme les seuils des titres de joueur : il faut garder les deux identiques.
 ```
+
+## Le bot
+
+Le futur mode versus se jouera d'abord contre un bot maison. Il est écrit en deux modules, sans affichage, qui tournent aussi bien dans le navigateur que dans Node :
+
+- `public/js/moteur.js` : les règles de `jeu.js` (SRS et 180°, sac de 7, réserve, T-spins, barème d'attaque, combos, B2B, perfect clear), plus les lignes de déchets du versus. Les annulations d'attaque se font comme en ligne : l'attaque efface d'abord les déchets en attente, le reste part chez l'adversaire. Après 100 pièces, la fin de partie commence (attaque multipliée et une ligne de déchets toutes les 3 pièces) pour qu'un duel entre bots finisse toujours.
+- `public/js/bot.js` : le bot. Il trouve toutes les positions atteignables de la pièce (y compris glissées sous un surplomb et T-spins), note chaque plateau avec des poids réglables (`POIDS` : hauteur, relief, cavités, puits, emplacements de T-spin, valeur de chaque type de ligne…), et cherche plusieurs pièces à l'avance (recherche en faisceau, avec la réserve). Deux réglages fixent sa force : `profondeur` (pièces regardées à l'avance) et `largeur` (pistes gardées).
+
+Pour l'essayer :
+
+- `npm run banc -- solo --pieces 300 --parties 3` : le bot joue seul, sans écran, et donne attaque par pièce, T-spins, quadruples, hauteur max ;
+- `node tools/build-labo.mjs` écrit `dist/labo-bot.html`, une page qui fait jouer deux bots en direct, avec niveaux, vitesse, poids modifiables et séries rapides qui estiment l'écart d'Elo.
 
 ## Lancer en local
 
@@ -191,7 +206,8 @@ Les tests (dossier `tests/`) jouent le site dans un vrai navigateur :
 
 - `site.spec.js` : navigation, parties, réglages et touches, Zen, et tout le parcours d'un compte avec un faux Supabase (code, pseudo, parties, classement, profil, suppression), la langue des e-mails, l'affichage sur téléphone ;
 - `music.spec.js` : la série d'accords et les grosses attaques ;
-- `worker.spec.js` : le Worker lancé par `wrangler dev`, avec ses titres, statuts, redirections, plan du site et en-têtes de sécurité.
+- `worker.spec.js` : le Worker lancé par `wrangler dev`, avec ses titres, statuts, redirections, plan du site et en-têtes de sécurité ;
+- `unit/` : les règles du moteur (sac, rotations, T-spins, attaque, déchets, fin de partie) et le bot (positions atteignables, T-spin double), sans navigateur (`npm run test:unit`).
 
 Sur GitHub, ils tournent à chaque envoi sur `main` (`.github/workflows/deploy.yml`), et le déploiement n'est lancé que s'ils passent. Une exécution prend 2 à 3 minutes de GitHub Actions ; un dépôt privé en a 2 000 gratuites par mois. Les envois qui ne touchent que des fichiers `.md` ne lancent rien.
 

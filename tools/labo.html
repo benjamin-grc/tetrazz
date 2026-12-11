@@ -1,0 +1,292 @@
+<title>Labo du bot Tetrazz</title>
+<meta name="claude:search" content="Banc d'essai du bot de Tetrazz, un jeu de blocs façon Tetris : deux bots s'affrontent en direct sur deux plateaux, avec lignes de déchets, T-spins et statistiques. On règle la vitesse, le niveau de chaque bot et les poids de son évaluation, et on lance des séries rapides pour estimer l'écart d'Elo.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, un outil de labo autour d'un jeu
+   IDEA l'écran d'un spectateur de match : deux plateaux face à face, les chiffres dessous
+   PICTURE les deux plateaux en direct, pièces colorées, déchets gris, jauge d'attaque reçue
+   COLOUR fond blanc rosé, encre anthracite, vieux rose pour l'action, vert d'eau pour les chiffres, brique pour les déchets
+   TYPE Ubuntu partout, comme sur Tetrazz
+   LAYOUT laptop : titre et réglages en bandeau, puis les deux plateaux côte à côte avec leurs chiffres ; téléphone : plateaux plus petits, toujours côte à côte */
+:root{color-scheme:light dark;--bg:light-dark(#faf7f8,#1c1a1b);--panel:light-dark(#ffffff,#242123);--ink:light-dark(#3f3a3d,#ece6e9);--mute:light-dark(#6e686c,#a79fa4);--line:light-dark(#e8e3e5,#393437);--rose:#c3839c;--on-rose:#2e2a2d;--num:light-dark(#4f7d72,#87beb2);--brick:light-dark(#a45050,#d08686);--well:light-dark(#f3eff1,#151314);--grid:light-dark(#e9e4e6,#2b282a);
+--I:#2bb3c0;--O:#f0b429;--T:#9b5de5;--S:#3fb868;--Z:#e5484d;--J:#3a6ee8;--L:#f28b30;--G:light-dark(#9c969a,#5d585b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Ubuntu,system-ui,sans-serif;margin:0;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 40px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+h1{font-size:clamp(26px,4vw,36px);font-weight:500;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1 span{color:var(--rose)}
+h2{font-size:20px;font-weight:500;margin:0 0 4px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;margin-bottom:18px}
+.sub{color:var(--mute);margin:4px 0 0}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.seg{display:inline-flex;border:1px solid var(--line);background:var(--panel)}
+.seg button{border:0;background:none;color:var(--ink);font:inherit;padding:7px 14px;cursor:pointer;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--rose);color:var(--on-rose);font-weight:500}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;padding:7px 14px;cursor:pointer;min-height:36px}
+.btn:hover{border-color:var(--rose)}
+.btn.pri{background:var(--rose);border-color:var(--rose);color:var(--on-rose);font-weight:500}
+label.sp{display:flex;align-items:center;gap:8px;color:var(--mute)}
+input[type=range]{accent-color:var(--rose);width:130px}
+select,input[type=number]{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:5px 6px;min-height:34px}
+.arena{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:start}
+.arena.solo{grid-template-columns:minmax(0,1fr)}
+.arena.solo .mid,.arena.solo .pl:last-child{display:none}
+.pl{display:flex;flex-direction:column;align-items:center;gap:10px}
+.who{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.who b{font-size:18px;font-weight:500}
+.stage{display:grid;grid-template-columns:auto auto auto;gap:8px;align-items:start}
+.side{display:flex;flex-direction:column;gap:6px;align-items:center;color:var(--mute);font-size:13px}
+canvas{display:block}
+.board{position:relative}
+.ko{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:700;color:var(--brick);background:color-mix(in srgb,var(--bg) 70%,transparent)}
+.flash{height:24px;font-weight:500;color:var(--rose);text-align:center;white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 14px;width:100%;max-width:400px}
+.stats div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:3px 0;font-size:14px}
+.stats span{color:var(--mute)}
+.stats b{font-weight:500;color:var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mid{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:40px;color:var(--mute);font-size:13px}
+.score{font-size:40px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.panel{background:var(--panel);border:1px solid var(--line);padding:18px 20px;margin-top:28px}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 18px;margin-top:12px}
+.wgrid label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+.wgrid input{width:84px}
+.wgrid h3{grid-column:1/-1;font-size:15px;font-weight:500;margin:8px 0 0;color:var(--mute)}
+.res{margin-top:12px;font-size:15px}
+.res b{color:var(--num);font-weight:500}
+.bar{height:6px;background:var(--line);margin-top:8px}.bar i{display:block;height:100%;width:0;background:var(--rose)}
+.note{color:var(--mute);font-size:13px;margin-top:22px}
+@media(max-width:760px){.arena{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.mid{grid-column:1/-1;order:-1;flex-direction:row;padding:0;justify-content:center;gap:12px}.score{font-size:28px}.side{display:none}.stats{grid-template-columns:minmax(0,1fr)}.stats div:nth-child(n+7){display:none}}
+@media(prefers-reduced-motion:reduce){.flash{transition:none}}
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Labo du bot <span>Tetrazz</span></h1>
+      <p class="sub">Le bot maison joue en direct, avec les vraies règles du jeu et les lignes de déchets du versus.</p>
+    </div>
+    <div class="ctl">
+      <div class="seg" role="group" aria-label="Mode"><button id="mDuel" aria-pressed="true">Duel</button><button id="mSolo" aria-pressed="false">Seul</button></div>
+      <label class="sp" for="speed">Vitesse <input type="range" id="speed" min="0.5" max="8" step="0.5" value="2"><b id="speedV" style="color:var(--ink);white-space:nowrap">2 pièces/s</b></label>
+      <button class="btn" id="bPause">Pause</button>
+      <button class="btn pri" id="bNew">Nouvelle partie</button>
+    </div>
+  </div>
+
+  <div class="arena" id="arena">
+    <div class="pl" id="plA"></div>
+    <div class="mid"><span>Manches</span><div class="score" id="score">0 – 0</div><span id="midInfo">même suite de pièces</span></div>
+    <div class="pl" id="plB"></div>
+  </div>
+
+  <section class="panel">
+    <h2>Les poids du bot B</h2>
+    <p class="sub" style="margin:0">Le bot A garde les poids de départ. Change ceux de B, puis lance une série : l'écart d'Elo dit si le changement le rend plus fort. Le duel en direct se met en pause pendant la série.</p>
+    <div class="ctl" style="margin-top:12px">
+      <button class="btn pri" id="bSerie">Série de 10 manches</button>
+      <button class="btn" id="bReset">Poids de départ</button>
+      <span class="sub" style="margin:0">Niveaux pris dans les menus des bots.</span>
+    </div>
+    <div class="res" id="serieRes">Aucune série lancée.</div>
+    <div class="bar"><i id="serieBar"></i></div>
+    <div class="wgrid" id="weights"></div>
+  </section>
+
+  <p class="note">Les deux bots reçoivent la même suite de pièces. Après 100 pièces, la fin de partie commence : l'attaque grossit à chaque pièce et une ligne de déchets arrive toutes les 3 pièces, sinon deux bots de même force ne finiraient jamais. Chaque niveau fixe combien de pièces le bot regarde à l'avance et combien de pistes il garde : Rapide 1 et 4, Normal 2 et 10, Fort 3 et 16, Maximum 4 et 24.</p>
+</div>
+
+<script>
+const TZ = (() => {
+/*MODULES*/
+return { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, POIDS, reflechir };
+})();
+{
+const { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, POIDS, reflechir } = TZ;
+const $ = (s) => document.querySelector(s);
+const LEVELS = { Rapide: { profondeur: 1, largeur: 4 }, Normal: { profondeur: 2, largeur: 10 }, Fort: { profondeur: 3, largeur: 16 }, Maximum: { profondeur: 4, largeur: 24 } };
+const GROUPS = [['Plateau', ['hauteur', 'moitieHaute', 'quartHaut', 'relief', 'reliefCarre', 'transitions', 'cavites', 'cavitesCarre', 'surplombs', 'surplombsCarre', 'couvertes', 'couvertesCarre', 'puits', 'puitsMax', 'danger']],
+  ['Emplacements de T-spin (0 à 3 lignes)', ['tslot']], ['Coups', ['b2b', 'ligne1', 'ligne2', 'ligne3', 'ligne4', 'tspin1', 'tspin2', 'tspin3', 'mini1', 'mini2', 'perfectClear', 'comboAttaque', 'tGaspille']]];
+const NAMES = { hauteur: 'Hauteur', moitieHaute: 'Au-dessus de 10', quartHaut: 'Au-dessus de 15', relief: 'Relief', reliefCarre: 'Relief²', transitions: 'Transitions', cavites: 'Cavités', cavitesCarre: 'Cavités²', surplombs: 'Surplombs', surplombsCarre: 'Surplombs²', couvertes: 'Cases couvertes', couvertesCarre: 'Couvertes²', puits: 'Puits', puitsMax: 'Puits max', danger: 'Déchets en attente',
+  b2b: 'Back-to-back', ligne1: 'Simple', ligne2: 'Double', ligne3: 'Triple', ligne4: 'Quadruple', tspin1: 'T-spin simple', tspin2: 'T-spin double', tspin3: 'T-spin triple', mini1: 'Mini simple', mini2: 'Mini double', perfectClear: 'Perfect clear', comboAttaque: 'Attaque de combo', tGaspille: 'T gaspillé' };
+const clone = (o) => JSON.parse(JSON.stringify(o));
+let poidsB = clone(POIDS);
+try { const s = localStorage.getItem('tz-labo-poids'); if (s) poidsB = { ...poidsB, ...JSON.parse(s) }; } catch (e) {}
+
+// ---------- poids de B ----------
+function drawWeights() {
+  $('#weights').innerHTML = GROUPS.map(([g, keys]) => `<h3>${g}</h3>` + keys.map((k) => Array.isArray(poidsB[k])
+    ? poidsB[k].map((v, i) => `<label>${i} ligne${i > 1 ? 's' : ''}<input type="number" step="1" data-k="${k}" data-i="${i}" value="${v}"></label>`).join('')
+    : `<label>${NAMES[k]}<input type="number" step="1" data-k="${k}" value="${poidsB[k]}"></label>`).join('')).join('');
+}
+$('#weights').addEventListener('input', (e) => {
+  const el = e.target; if (!el.dataset.k) return;
+  const v = +el.value; if (!Number.isFinite(v)) return;
+  if (el.dataset.i !== undefined) poidsB[el.dataset.k][+el.dataset.i] = v; else poidsB[el.dataset.k] = v;
+  try { localStorage.setItem('tz-labo-poids', JSON.stringify(poidsB)); } catch (_) {}
+});
+$('#bReset').onclick = () => { poidsB = clone(POIDS); try { localStorage.removeItem('tz-labo-poids'); } catch (_) {} drawWeights(); };
+drawWeights();
+
+// ---------- un joueur à l'écran ----------
+// les couleurs du thème, résolues (light-dark() n'est pas compris par le canvas)
+const probe = document.createElement('i'); probe.hidden = true; document.body.append(probe);
+const css = (v) => { probe.style.color = `var(--${v})`; return getComputedStyle(probe).color; };
+let pal, ui;
+const COLORS = () => { pal = ['', ...TYPES.split('').map(css), css('G')]; ui = { well: css('well'), grid: css('grid'), brick: css('brick') }; };
+COLORS();
+function makeView(el, name, lvl) {
+  el.innerHTML = `<div class="who"><b>${name}</b><select aria-label="Niveau du ${name}">${Object.keys(LEVELS).map((l) => `<option${l === lvl ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="stage"><div class="side">Réserve<canvas class="hold"></canvas></div><div class="board"><canvas class="main"></canvas><div class="ko" hidden>KO</div></div><div class="side">Suivantes<canvas class="next"></canvas></div></div>
+    <div class="flash" aria-live="polite"></div><div class="stats"></div>`;
+  return { el, sel: el.querySelector('select'), main: el.querySelector('.main'), hold: el.querySelector('.hold'), next: el.querySelector('.next'), ko: el.querySelector('.ko'), flash: el.querySelector('.flash'), stats: el.querySelector('.stats'), cell: 20 };
+}
+const VA = makeView($('#plA'), 'Bot A', 'Fort'), VB = makeView($('#plB'), 'Bot B', 'Normal');
+function sizeViews() {
+  // la place réelle de la colonne : plateau (10 cases + jauge) et, hors téléphone, réserve et suivantes (2 × 2,8 cases)
+  const col = VA.el.getBoundingClientRect().width, phone = innerWidth < 760;
+  const byWidth = phone ? (col - 12) / 10 : (col - 30) / 15.6;
+  const cell = Math.max(11, Math.min(28, Math.floor(byWidth), Math.floor((innerHeight - 300) / VIS)));
+  for (const v of [VA, VB]) {
+    v.cell = cell;
+    setCanvas(v.main, W * cell + 10, VIS * cell);
+    setCanvas(v.hold, 4 * Math.round(cell * 0.7), 3 * Math.round(cell * 0.7));
+    setCanvas(v.next, 4 * Math.round(cell * 0.7), 15 * Math.round(cell * 0.7));
+  }
+}
+function setCanvas(c, w, h) { const r = devicePixelRatio || 1; c.width = w * r; c.height = h * r; c.style.width = w + 'px'; c.style.height = h + 'px'; c.getContext('2d').setTransform(r, 0, 0, r, 0, 0); }
+function drawPiece(ctx, t, ox, oy, c) {
+  for (const [x, y] of ROT[t][0]) { ctx.fillStyle = pal[TYPES.indexOf(t) + 1]; ctx.fillRect(ox + x * c + 1, oy + y * c + 1, c - 2, c - 2); }
+}
+function draw(v, s) {
+  const c = v.cell, ctx = v.main.getContext('2d');
+  const Wd = W * c + 10, Hd = VIS * c;
+  ctx.clearRect(0, 0, Wd, Hd);
+  ctx.fillStyle = ui.well; ctx.fillRect(10, 0, W * c, Hd);
+  ctx.strokeStyle = ui.grid; ctx.lineWidth = 1;
+  for (let x = 1; x < W; x++) { ctx.beginPath(); ctx.moveTo(10 + x * c + .5, 0); ctx.lineTo(10 + x * c + .5, Hd); ctx.stroke(); }
+  for (let y = 1; y < VIS; y++) { ctx.beginPath(); ctx.moveTo(10, y * c + .5); ctx.lineTo(10 + W * c, y * c + .5); ctx.stroke(); }
+  for (let y = TOP; y < H; y++) for (let x = 0; x < W; x++) {
+    const k = s.colors[y][x]; if (!k) continue;
+    ctx.fillStyle = pal[k]; ctx.fillRect(10 + x * c + 1, (y - TOP) * c + 1, c - 2, c - 2);
+  }
+  // déchets en attente : jauge brique à gauche
+  const pend = s.garbage.reduce((a, g) => a + g[0], 0);
+  ctx.fillStyle = ui.brick; ctx.fillRect(0, Hd - Math.min(VIS, pend) * c, 6, Math.min(VIS, pend) * c);
+  // réserve et pièces suivantes
+  const m = Math.round(c * 0.7);
+  const h = v.hold.getContext('2d'); h.clearRect(0, 0, 4 * m, 3 * m); if (s.hold) drawPiece(h, s.hold, s.hold === 'I' || s.hold === 'O' ? 0 : m / 2, m / 2, m);
+  const n = v.next.getContext('2d'); n.clearRect(0, 0, 4 * m, 15 * m);
+  s.queue.peek(5).forEach((t, i) => drawPiece(n, t, t === 'I' || t === 'O' ? 0 : m / 2, i * 3 * m + m / 2, m));
+}
+const fmt = (n, d = 0) => n.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+function drawStats(v, s) {
+  const min = s.pieces / pps / 60;
+  const rows = [['Pièces', fmt(s.pieces)], ['APM', fmt(min ? s.attack / min : 0, 1)], ['Att./pièce', fmt(s.pieces ? s.attack / s.pieces : 0, 2)], ['Lignes', fmt(s.lines)], ['T-spins', fmt(s.stats.tspins)], ['Quadruples', fmt(s.stats.quads)], ['B2B max', fmt(s.stats.b2bMax)], ['Combo max', fmt(Math.max(0, s.stats.comboMax))], ['Perfect clears', fmt(s.stats.pcs)]];
+  v.stats.innerHTML = rows.map(([k, x]) => `<div><span>${k}</span><b>${x}</b></div>`).join('');
+}
+function label(r) {
+  if (!r || !r.lines) return '';
+  const base = r.ts === 2 ? ['', 'T-spin simple', 'T-spin double', 'T-spin triple'][r.lines] : r.ts === 1 ? 'T-spin mini' : ['', 'Simple', 'Double', 'Triple', 'Quadruple'][r.lines];
+  return [r.pc ? 'Perfect clear' : base, r.b2b ? 'B2B' : '', r.combo > 0 ? 'combo ' + r.combo : ''].filter(Boolean).join(' · ') + (r.attack ? ` → ${r.attack}` : '');
+}
+
+// ---------- la partie en direct ----------
+let mode = 'duel', pps = 2, paused = false, score = [0, 0], game = null;
+function optsOf(v, poids) { return { ...LEVELS[v.sel.value], poids }; }
+function tour(s, opts, rand) {
+  const pend = s.garbage.reduce((a, g) => a + g[0], 0);
+  const c = reflechir({ board: s.board, cur: s.cur.t, hold: s.hold, queue: s.queue.peek(5), b2b: s.b2b, combo: s.combo, canHold: s.canHold, garbage: pend }, opts);
+  if (!c) { s.dead = true; return { r: null, p: null }; }
+  if (c.hold) hold(s);
+  if (s.dead) return { r: null, p: null };
+  const p = c.placement;
+  return { r: lock(s, { t: p.t, r: p.r, x: p.x, y: p.y, last: p.ts ? 'rot' : 'drop', kick: p.ts === 2 ? 4 : 0 }, rand), p };
+}
+function newGame() {
+  const seed = (Math.random() * 1e9) | 0;
+  game = { seed, rand: rng(seed ^ 0x5bd1e995), over: false, players: [newPlayer(seed), newPlayer(seed)].map((s) => ({ s, next: performance.now() + 400 })) };
+  VA.ko.hidden = VB.ko.hidden = true; VA.flash.textContent = VB.flash.textContent = '';
+}
+function step(now) {
+  if (game && !paused && !game.over) {
+    const list = mode === 'solo' ? [0] : [0, 1];
+    for (const i of list) {
+      const P = game.players[i]; if (P.s.dead || game.over) continue;
+      let n = 0;
+      while (now >= P.next && !P.s.dead && n++ < 3) {
+        const v = i ? VB : VA;
+        if (mode === 'duel') finDePartie(P.s, game.rand);
+        const { r } = tour(P.s, optsOf(v, i ? poidsB : POIDS), game.rand);
+        P.next += 1000 / pps;
+        const t = label(r); if (t) v.flash.textContent = t;
+        if (r && r.sent && mode === 'duel') receive(game.players[1 - i].s, r.sent, (game.rand() * 10) | 0);
+      }
+      if (now - P.next > 1000) P.next = now; // rattrapage après une pause de l'onglet
+      if (P.s.dead) {
+        (i ? VB : VA).ko.hidden = false;
+        if (mode === 'duel') { score[1 - i]++; $('#score').textContent = `${score[0]} – ${score[1]}`; }
+        game.over = true; setTimeout(newGame, 2500);
+      }
+    }
+  }
+  if (game && mode === 'duel') {
+    const m = game.players[0].s.mult;
+    $('#midInfo').textContent = m > 1 ? `fin de partie : attaque ×${fmt(m, 2)}` : 'même suite de pièces';
+  }
+  if (game) {
+    draw(VA, game.players[0].s); drawStats(VA, game.players[0].s);
+    if (mode === 'duel') { draw(VB, game.players[1].s); drawStats(VB, game.players[1].s); }
+  }
+  requestAnimationFrame(step);
+}
+function setMode(m) {
+  mode = m; $('#mDuel').setAttribute('aria-pressed', m === 'duel'); $('#mSolo').setAttribute('aria-pressed', m === 'solo');
+  $('#arena').classList.toggle('solo', m === 'solo'); sizeViews(); newGame();
+}
+$('#mDuel').onclick = () => setMode('duel');
+$('#mSolo').onclick = () => setMode('solo');
+$('#speed').oninput = (e) => { pps = +e.target.value; $('#speedV').textContent = fmt(pps, pps % 1 ? 1 : 0) + ' pièces/s'; };
+$('#bPause').onclick = () => { paused = !paused; $('#bPause').textContent = paused ? 'Reprendre' : 'Pause'; if (!paused && game) for (const P of game.players) P.next = performance.now(); };
+$('#bNew').onclick = () => { score = [0, 0]; $('#score').textContent = '0 – 0'; newGame(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', COLORS);
+new MutationObserver(COLORS).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+addEventListener('resize', sizeViews);
+
+// ---------- série rapide, sans affichage ----------
+let serieOn = false;
+$('#bSerie').onclick = async () => {
+  if (serieOn) return; serieOn = true; $('#bSerie').disabled = true;
+  const wasPaused = paused; paused = true; $('#bPause').disabled = true;
+  const N = 10, oA = optsOf(VA, POIDS), oB = optsOf(VB, poidsB); let w = 0, l = 0, d = 0;
+  for (let g = 0; g < N; g++) {
+    const seed = (Math.random() * 1e9) | 0, rand = rng(seed + 11), A = newPlayer(seed), B = newPlayer(seed);
+    const order = g % 2 ? [[B, A, oB], [A, B, oA]] : [[A, B, oA], [B, A, oB]];
+    let res = null;
+    for (let i = 0; i < 1200 && !res; i++) {
+      for (const [me, op, o] of order) {
+        finDePartie(me, rand);
+        const { r } = tour(me, o, rand);
+        if (me.dead) { res = me === A ? 'B' : 'A'; break; }
+        if (r && r.sent) receive(op, r.sent, (rand() * 10) | 0);
+      }
+      if (i % 6 === 5) await new Promise((ok) => setTimeout(ok, 0));
+    }
+    if (res === 'B') w++; else if (res === 'A') l++; else d++;
+    $('#serieBar').style.width = ((g + 1) / N * 100) + '%';
+    $('#serieRes').innerHTML = resText(w, l, d, g + 1, N);
+  }
+  serieOn = false; $('#bSerie').disabled = false; $('#bPause').disabled = false;
+  paused = wasPaused; if (!paused && game) for (const P of game.players) P.next = performance.now();
+};
+function resText(w, l, d, n, N) {
+  const p = Math.min(1 - 0.5 / n, Math.max(0.5 / n, (w + d / 2) / n)), elo = -400 * Math.log10(1 / p - 1);
+  return `Bot B : <b>${w}</b> victoire${w > 1 ? 's' : ''}, <b>${l}</b> défaite${l > 1 ? 's' : ''}${d ? `, ${d} nul${d > 1 ? 's' : ''}` : ''} sur ${n}${n < N ? ' (en cours)' : ''}. Écart d'Elo estimé : <b>${elo >= 0 ? '+' : ''}${Math.round(elo)}</b>, très approximatif sur ${n} manches.`;
+}
+
+sizeViews(); newGame(); requestAnimationFrame(step);
+}
+</script>
