@@ -162,7 +162,11 @@ Cloudflare sert `public/` comme site statique. Les requêtes vers ces fichiers s
    - **Nom** : `tetrazz`, le même que dans `wrangler.jsonc`, sinon le build échoue ;
    - **Build command** : peut rester vide. `wrangler.jsonc` lance lui-même `node scripts/config.mjs` avant chaque déploiement ;
    - **Deploy command** : `npx wrangler deploy`, la valeur par défaut.
-3. Clique sur **Save and Deploy**. Le site est servi sur `tetrazz.<ton-sous-domaine>.workers.dev`. Ensuite, chaque push sur `main` le redéploie.
+3. Clique sur **Save and Deploy**. Le site est servi sur `tetrazz.<ton-sous-domaine>.workers.dev`. Ensuite, chaque push sur `main` le redéploie. Certains push ne déclenchent pas Workers Builds tout seuls (ceux faits par Claude, par exemple) : la GitHub Action `.github/workflows/deploy.yml` relance alors le build en appelant un deploy hook. Pour l'activer :
+   - dans Cloudflare, **Workers & Pages → tetrazz → Settings → Builds → Deploy Hooks → Add**, branche `main`, et copie l'adresse du hook ;
+   - dans GitHub, **Settings → Secrets and variables → Actions → New repository secret**, nom `CLOUDFLARE_DEPLOY_HOOK`, valeur : l'adresse du hook.
+
+   L'adresse du hook permet à n'importe qui de lancer un build : garde-la dans les secrets GitHub, jamais dans le code.
 4. Le domaine `tetrazz.com` est branché dans le tableau de bord, dans **Workers & Pages → tetrazz → Settings → Domains & Routes**, avec `www.tetrazz.com`. Il n'est pas dans `wrangler.jsonc` : si on y ajoute un jour des `routes`, il faut y mettre ces deux domaines, sinon le déploiement les retire.
 
 ## Comptes et classement avec Supabase
