@@ -15,9 +15,9 @@
 --field:light-dark(#f6f3f4,#211f20);--grid:light-dark(#ebe6e8,#2b282a);
 --dead:light-dark(#cdc6ca,#48424a);--key:light-dark(#ffffff,#262325);--keyb:light-dark(#d6cfd3,#403a3e);--black:light-dark(#3a3639,#0b0a0b);
 --I:#2bb3c0;--O:#f0b429;--T:#9b5de5;--S:#3fb868;--Z:#e5484d;--J:#3a6ee8;--L:#f28b30;
-/* couleurs des dix titres */
---lv0:light-dark(#888888,#9a9a9a);--lv1:light-dark(#3bb54a,#5ccf6a);--lv2:light-dark(#1f8a2e,#3fb04e);--lv3:light-dark(#0aa3c2,#3cc3df);--lv4:light-dark(#1f5fd1,#6c9cf0);
---lv5:light-dark(#c45fe8,#d688f2);--lv6:light-dark(#8e1fa6,#bb5fd3);--lv7:light-dark(#f09400,#ffad33);--lv8:light-dark(#f04a10,#ff6b3d);--lv9:light-dark(#c40000,#ff4a4a);
+/* couleurs des sept titres, de gris à rouge */
+--lv0:light-dark(#6b6b6b,#9a9a9a);--lv1:light-dark(#1a7f2a,#4cc05c);--lv2:light-dark(#077891,#3cc3df);--lv3:light-dark(#1f5fd1,#6c9cf0);
+--lv4:light-dark(#8e1fa6,#c77ddb);--lv5:light-dark(#a85800,#ffad33);--lv6:light-dark(#c40000,#ff5a5a);
 --font:"Ubuntu",system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -122,8 +122,8 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--rose
 /* pseudos colorés selon le titre */
 .nm{font-weight:700}
 a.nm:hover{text-decoration:underline}
-.lv0{color:var(--lv0)}.lv1{color:var(--lv1)}.lv2{color:var(--lv2)}.lv3{color:var(--lv3)}.lv4{color:var(--lv4)}
-.lv5{color:var(--lv5)}.lv6{color:var(--lv6)}.lv7{color:var(--lv7)}.lv8{color:var(--lv8)}.lv9{color:var(--lv9)}
+.lv0{color:var(--lv0)}.lv1{color:var(--lv1)}.lv2{color:var(--lv2)}.lv3{color:var(--lv3)}
+.lv4{color:var(--lv4)}.lv5{color:var(--lv5)}.lv6{color:var(--lv6)}
 
 /* ─── Accueil ─── */
 .hero-box{background:var(--box);border:1px solid var(--boxline);padding:28px 32px 24px;margin-top:4px}

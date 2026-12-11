@@ -26,18 +26,15 @@ La police est Ubuntu, sans aucun arrondi. Le thème suit l'appareil, et le lien 
 
 Le record aux 40 lignes donne au joueur un titre et la couleur de son pseudo, partout sur le site.
 
-| Titre | Record 40 lignes |
-|---|---|
-| Novice | aucun, ou 3:00 et plus |
-| Débutant | sous 3:00 |
-| Initié | sous 2:15 |
-| Compétent | sous 1:45 |
-| Qualifié | sous 1:20 |
-| Expérimenté | sous 1:05 |
-| Chevronné | sous 0:55 |
-| Expert | sous 0:45 |
-| Maître | sous 0:35 |
-| Grand Maître | sous 0:25 |
+| Titre | Couleur | Record 40 lignes |
+|---|---|---|
+| Initié | gris | aucun, ou 3:00 et plus |
+| Apprenti | vert | sous 3:00 |
+| Adepte | bleu canard | sous 2:00 |
+| Expert | bleu | sous 1:20 |
+| Vétéran | violet | sous 1:00 |
+| Maître | orange | sous 0:40 |
+| Grand Maître | rouge | sous 0:30 |
 
 Les seuils sont dans la constante `TITLES` de `public/js/site.js`.
 

@@ -14,7 +14,7 @@ const ord=n=>n===1?'1er':n+'ᵉ';
 const USER_RE=/^[A-Za-z0-9_-]{3,16}$/;
 
 /* ---------- titres : le record 40 lignes donne un titre et la couleur du pseudo ---------- */
-const TITLES=[[Infinity,'Novice'],[180000,'Débutant'],[135000,'Initié'],[105000,'Compétent'],[80000,'Qualifié'],[65000,'Expérimenté'],[55000,'Chevronné'],[45000,'Expert'],[35000,'Maître'],[25000,'Grand Maître']];
+const TITLES=[[Infinity,'Initié'],[180000,'Apprenti'],[120000,'Adepte'],[80000,'Expert'],[60000,'Vétéran'],[40000,'Maître'],[30000,'Grand Maître']];
 const lvl=best=>{let n=0;if(best>0)for(let i=1;i<TITLES.length;i++)if(best<TITLES[i][0])n=i;return n};
 const titleOf=best=>TITLES[lvl(best)][1];
 const nameHTML=(name,best,link=true)=>link
@@ -198,7 +198,7 @@ function authHTML(){
  </div></div>
  <div class="card-p"><div class="card-h"><h3>Pourquoi un compte</h3></div><div class="card-b"><ul class="why">
   <li><b>Ton nom au classement.</b> Tes temps aux 40 lignes et tes scores en Blitz y apparaissent sous ton pseudo, réservé pour toi.</li>
-  <li><b>Un titre.</b> Ton record aux 40 lignes te fait passer de Novice à Grand Maître, et colore ton pseudo partout sur le site.</li>
+  <li><b>Un titre.</b> Ton record aux 40 lignes te fait passer d’Initié à Grand Maître, et colore ton pseudo partout sur le site.</li>
   <li><b>Tes statistiques partout.</b> Parties, lignes, records, évolution et progression Zen, sur tous tes appareils.</li>
   <li><b>Rien de plus.</b> Ton adresse ne sert qu’à te connecter et n’est jamais affichée. Tu peux supprimer ton compte et toutes tes parties à tout moment.</li>
  </ul></div></div></div>`}
