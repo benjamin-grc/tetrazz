@@ -187,7 +187,13 @@ Les joueurs se connectent sans mot de passe : ils reçoivent un code à 6 chiffr
 2. Dans **Authentication → URL Configuration** :
    - mets l'adresse du site dans **Site URL**, par exemple `https://tetrazz.<ton-sous-domaine>.workers.dev` ;
    - ajoute `https://<ton-site>/profil` aux **Redirect URLs**.
-3. **Envoi des e-mails** : le service d'e-mail intégré de Supabase n'envoie qu'aux membres de ton équipe Supabase, et 2 e-mails par heure au plus. Pour ouvrir les comptes au public, il faut brancher un vrai service d'envoi dans **Authentication → Emails → SMTP Settings**, comme Resend, Brevo ou Postmark. Une adresse d'expédition sur ton propre domaine est préférable.
+3. **Envoi des e-mails** : le service d'e-mail intégré de Supabase n'envoie qu'aux membres de ton équipe Supabase, et 2 e-mails par heure au plus. Pour ouvrir les comptes au public, Tetrazz passe par Brevo (gratuit jusqu'à 300 e-mails par jour) :
+   - dans Brevo, **Senders, Domains & Dedicated IPs** : authentifie ton domaine (enregistrements SPF et DKIM à ajouter dans le DNS), puis crée l'expéditeur `no-reply@<ton-domaine>` ;
+   - dans Brevo, **Settings → SMTP & API**, onglet **SMTP** : relève le login SMTP et génère une clé SMTP (pas une clé API) ;
+   - dans Supabase, **Authentication → Emails → SMTP Settings**, active **Enable custom SMTP** : expéditeur `no-reply@<ton-domaine>` (exactement l'adresse créée dans Brevo), nom `Tetrazz`, hôte `smtp-relay.brevo.com`, port `587`, identifiant = le login SMTP de Brevo, mot de passe = la clé SMTP, intervalle minimal 60 secondes ;
+   - dans Supabase, **Authentication → Rate Limits** : passe la limite d'e-mails par heure de 30 à 100, par exemple.
+
+   Les modèles d'e-mail du point 1 ne sont modifiables qu'une fois le SMTP branché. Si un e-mail n'arrive pas, regarde dans Brevo, **Transactional → Email logs**. Sans domaine à toi, une adresse Gmail comme expéditeur marche pour tester, mais les e-mails arrivent souvent en spam.
 
 ### 3. Les variables de build
 
