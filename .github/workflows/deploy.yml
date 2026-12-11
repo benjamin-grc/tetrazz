@@ -1,0 +1,26 @@
+# Relance le build Cloudflare à chaque push sur main, y compris les push qui ne déclenchent pas
+# Workers Builds tout seuls. Il faut le secret CLOUDFLARE_DEPLOY_HOOK : l'adresse du deploy hook
+# créé dans Cloudflare (Workers & Pages → tetrazz → Settings → Builds → Deploy Hooks).
+name: Déploiement Cloudflare
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Lancer le build Cloudflare
+        env:
+          HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::Secret CLOUDFLARE_DEPLOY_HOOK absent : aucun build lancé."
+            exit 0
+          fi
+          curl -fsS --retry 3 -X POST "$HOOK" > /dev/null
+          echo "Build Cloudflare demandé."
