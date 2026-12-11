@@ -20,7 +20,7 @@ Le design est celui d'un site de communauté classique, dans l'esprit de Mathrai
 - des tableaux compacts ;
 - des pseudos colorés selon le titre du joueur.
 
-La police est Ubuntu, sans aucun arrondi. Le thème suit l'appareil, et le lien en pied de page permet de forcer le thème clair ou le thème sombre.
+La police est Ubuntu, sans aucun arrondi. Le « azz » du logo est en Kaushan Script, une police au pinceau sous licence libre SIL OFL, servie depuis `public/fonts` avec sa licence. Le thème suit l'appareil, et le lien en pied de page permet de forcer le thème clair ou le thème sombre.
 
 ## Les titres
 
