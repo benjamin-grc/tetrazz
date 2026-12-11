@@ -1,19 +1,21 @@
 /* Tetrazz : styles. Un site de communauté classique : barre grise, panneaux encadrés,
    tableaux compacts, pseudos colorés selon le titre. Police Ubuntu, aucun arrondi. */
 :root{color-scheme:light dark;
-/* palette du site : vieux rose #c3839c, vert d'eau #72b2a4, sable #c9ae89, brique #c15e5e, anthracite #565155.
-   Les variantes plus sombres (en clair) ou plus claires (en sombre) servent au texte, pour rester lisibles. */
---bg:light-dark(#ffffff,#1c1a1b);--ink:light-dark(#565155,#ece6e9);--mute:light-dark(#777075,#a79fa4);
---line:light-dark(#e8e3e5,#393437);--navbar:light-dark(#f8f5f6,#242123);--th:light-dark(#f4f0f2,#262325);
---box:light-dark(#f5f0ea,#28241f);--boxline:light-dark(#c9ae89,#5c4e3c);
---info:light-dark(#f4e9ed,#2d2328);--infoline:light-dark(#e3cad4,#4a3741);
-/* vieux rose : le logo et les boutons ; --main est sa version lisible pour les liens */
---rose:#c3839c;--on-rose:#2e2a2d;--main:light-dark(#926275,#d2a2b5);
-/* vert d'eau pour les chiffres, brique pour les grosses attaques et les erreurs */
---accent:light-dark(#4f7d72,#87beb2);--red:light-dark(#a45050,#d08686);--on-red:light-dark(#ffffff,#1c1a1b);
---hover:light-dark(#faf7f8,#211f20);
---field:light-dark(#f6f3f4,#211f20);--grid:light-dark(#ebe6e8,#2b282a);
---dead:light-dark(#cdc6ca,#48424a);--key:light-dark(#ffffff,#262325);--keyb:light-dark(#d6cfd3,#403a3e);--black:light-dark(#3a3639,#0b0a0b);
+/* palette du site : noir #000000, bleu canard #2a7e90, vert bouteille #165120, bleu nuit #031138, sarcelle #013c40.
+   La barre de navigation, le pied de page et l'encadré d'accueil restent sombres dans les deux thèmes ;
+   les variantes plus claires des couleurs servent au texte sur fond sombre. */
+--bg:light-dark(#ffffff,#031138);--ink:light-dark(#031138,#e6edf5);--mute:light-dark(#56607a,#9aa8bf);
+--line:light-dark(#dde3e9,#1a2b55);--navbar:light-dark(#f3f6f8,#071a45);--th:light-dark(#eef3f5,#08183f);
+--nav:light-dark(#031138,#000000); /* fond de la barre de navigation et du pied de page */
+--box:#013c40;--boxline:#2a7e90; /* encadré d'accueil */
+--info:light-dark(#edf5f7,#0a2350);--infoline:light-dark(#bcd8de,#1d3a6e);
+/* bleu canard : le logo, les liens et les chiffres ; vert bouteille : les boutons et les grosses attaques */
+--logo:light-dark(#2a7e90,#5fb3c4);--main:light-dark(#256f80,#6cc0d1);--accent:light-dark(#2a7e90,#6cc0d1);
+--fill:light-dark(#165120,#1f6e2d);--on-fill:#ffffff;--hit:light-dark(#165120,#6fcf7f);
+--red:light-dark(#b42318,#f28b82);--on-red:light-dark(#ffffff,#031138);
+--hover:light-dark(#f7fafb,#06163d);
+--field:light-dark(#f3f6f8,#06163d);--grid:light-dark(#e3e9ee,#0f2250);
+--dead:light-dark(#c3ccd6,#2a3d66);--key:light-dark(#ffffff,#0a1a40);--keyb:light-dark(#cdd5de,#253a66);--black:light-dark(#031138,#000000);
 --I:#2bb3c0;--O:#f0b429;--T:#9b5de5;--S:#3fb868;--Z:#e5484d;--J:#3a6ee8;--L:#f28b30;
 /* couleurs des dix titres */
 --lv0:light-dark(#888888,#9a9a9a);--lv1:light-dark(#3bb54a,#5ccf6a);--lv2:light-dark(#1f8a2e,#3fb04e);--lv3:light-dark(#0aa3c2,#3cc3df);--lv4:light-dark(#1f5fd1,#6c9cf0);
@@ -42,10 +44,12 @@ p{margin:0 0 10px}
 .page>h1:first-child{margin-top:8px}
 
 /* ─── Barre de navigation ─── */
-.navbar{flex:none;background:var(--navbar);padding-top:env(safe-area-inset-top,0px)}
+.navbar{flex:none;background:var(--nav);padding-top:env(safe-area-inset-top,0px)}
+/* îlots sombres : leur contenu prend les couleurs du thème sombre, quel que soit le thème de la page */
+.nav-in,.foot-in,.hero-box{color-scheme:dark;color:var(--ink)}
 .nav-in{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px}
 .brand{font-size:24px;font-weight:500;color:var(--ink);letter-spacing:-.01em;white-space:nowrap}
-.brand span{color:var(--rose)}
+.brand span{color:var(--logo)}
 .brand:hover{text-decoration:none}
 .nav-links{display:flex;align-items:center;gap:2px}
 .nav-links a{padding:8px 10px;color:var(--mute);white-space:nowrap}
@@ -61,8 +65,8 @@ main.playing{overflow:hidden}
 main.playing>.foot{display:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 16px;font-size:15px;border:1px solid transparent;white-space:nowrap;text-decoration:none}
 .btn:hover{text-decoration:none}
-.btn-primary{background:var(--rose);border-color:var(--rose);color:var(--on-rose)}
-.btn-primary:hover:not(:disabled){background:color-mix(in srgb,var(--rose) 86%,#000)}
+.btn-primary{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+.btn-primary:hover:not(:disabled){background:color-mix(in srgb,var(--fill) 86%,#000)}
 .btn-light{background:var(--navbar);border-color:var(--line);color:var(--ink)}
 .btn-light:hover:not(:disabled){background:var(--th);border-color:var(--boxline)}
 .btn-danger{background:transparent;border-color:var(--red);color:var(--red)}
@@ -97,13 +101,13 @@ select{-webkit-appearance:none;appearance:none;width:auto;padding-right:34px;cur
 .msg.ok{color:var(--ink)}
 input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;width:100%;height:24px;margin:2px 0 0}
 input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--line)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;margin-top:-5px;background:var(--rose);border:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;margin-top:-5px;background:var(--fill);border:0}
 input[type=range]::-moz-range-track{height:4px;background:var(--line)}
-input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--rose);border:0;border-radius:0}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--fill);border:0;border-radius:0}
 .chk{display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer}
 .chk input{-webkit-appearance:none;appearance:none;flex:none;width:18px;height:18px;margin:0;border:1px solid var(--boxline);background:var(--bg);display:grid;place-items:center;cursor:pointer}
-.chk input:checked{background:var(--rose);border-color:var(--rose)}
-.chk input:checked::after{content:"";width:9px;height:5px;border:solid var(--on-rose);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.chk input:checked{background:var(--fill);border-color:var(--fill)}
+.chk input:checked::after{content:"";width:9px;height:5px;border:solid var(--on-fill);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
 
 /* tableaux bordés et compacts */
 .scroll{overflow-x:auto}
@@ -171,12 +175,13 @@ a.nm:hover{text-decoration:underline}
 .kr{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)}
 .kr button{min-height:30px;padding:0 10px;font-size:14px;background:var(--navbar);border:1px solid var(--line)}
 .kr button:hover{border-color:var(--boxline)}
-.kr button.wait{background:var(--rose);border-color:var(--rose);color:var(--on-rose)}
+.kr button.wait{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
 .ghost{margin-top:14px}
 .danger{margin-top:14px}
 
 /* ─── Pied de page ─── */
-.foot{flex:none;border-top:1px solid var(--line);background:var(--navbar);font-size:14px;color:var(--mute)}
+.foot{flex:none;background:var(--nav);font-size:14px}
+.foot-in{color:var(--mute)}
 .foot-in{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:12px;padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}
 
 /* ─── Jeu ─── */
@@ -205,7 +210,7 @@ a.nm:hover{text-decoration:underline}
 .act div:first-child::before{content:"";display:inline-block;width:.42em;height:.42em;background:var(--c);margin-right:.4em;vertical-align:.12em}
 .act .atk{font-size:18px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
 .act.on{animation:act 1.8s ease-out forwards}
-.act.big div:first-child{font-size:30px;color:var(--red)}
+.act.big div:first-child{font-size:30px;color:var(--hit)}
 .act.big.on{animation:actbig 2.2s ease-out forwards}
 @keyframes actbig{0%{opacity:0;transform:scale(1.35)}10%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
 /* compteur de combo, à gauche du plateau ; grossit à chaque ligne en combo */
@@ -231,7 +236,7 @@ a.nm:hover{text-decoration:underline}
 .modes{display:flex;flex-wrap:wrap;gap:8px}
 .modes button{flex:1 1 auto;min-height:40px;padding:0 14px;font-size:15px;background:var(--navbar);border:1px solid var(--line)}
 .modes button:hover{background:var(--th)}
-.modes button.pri{background:var(--rose);border-color:var(--rose);color:var(--on-rose)}
+.modes button.pri{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
 #resOnline:not(:empty){margin:-4px 0 12px;font-size:14px}
 .music{grid-area:music;align-self:end}
 .chord{display:flex;align-items:baseline;gap:8px;margin-bottom:10px;white-space:nowrap}
