@@ -181,7 +181,7 @@ Le futur mode versus se jouera d'abord contre un bot maison. Il est écrit en de
 Pour l'essayer :
 
 - `npm run banc -- solo --pieces 300 --parties 3` : le bot joue seul, sans écran, et donne attaque par pièce, T-spins, quadruples, hauteur max ;
-- `node tools/build-labo.mjs` écrit `dist/labo-bot.html`, une page qui fait jouer deux bots en direct, avec niveaux, vitesse, poids modifiables et séries rapides qui estiment l'écart d'Elo.
+- `node tools/build-labo.mjs` écrit `dist/labo-bot.html`, une page qui fait jouer deux bots en direct : on voit chaque pièce tourner, glisser et tomber, avec la musique du jeu (le code du son est repris de `jeu.js`, entre les marqueurs `son:début` et `son:fin`). On y règle les niveaux, la vitesse et les poids, et des séries rapides estiment l'écart d'Elo.
 
 ## Lancer en local
 

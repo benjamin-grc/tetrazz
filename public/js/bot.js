@@ -67,14 +67,9 @@ export function placements(b, t, wantPath = false) {
   while (head < tail) {
     const k = queueBuf[head++];
     const s = k % 3, rest = (k - s) / 3, y = rest % H, rx = (rest - y) / H, xi = rx % NX, r = (rx - xi) / NX, x = xi - 3;
-    // au repos : c'est un placement
-    if (!fits(b, t, r, x, y + 1)) {
-      const ts = isT ? tspinAt(b, r, x, y, s) : 0;
-      const sig = sigOf(t, r, x, y) * 3 + ts;
-      if (!out.has(sig)) out.set(sig, { t, r, x, y, ts, k });
-    } else push(key(r, x, y + 1, 0), k, 5);
-    if (fits(b, t, r, x - 1, y)) push(key(r, x - 1, y, 0), k, 0);
-    if (fits(b, t, r, x + 1, y)) push(key(r, x + 1, y, 0), k, 1);
+    // l'ordre des voisins fixe le chemin gardé entre deux chemins aussi courts : rotations, puis
+    // déplacements, puis descente. Le chemin ressemble ainsi à celui d'un joueur (tourner, glisser,
+    // puis lâcher), et une descente n'apparaît au milieu que pour glisser sous un surplomb.
     if (t !== 'O') {
       for (let a = 2; a <= 4; a++) {
         const d = a === 2 ? 1 : a === 3 ? -1 : 2, to = (r + d + 4) % 4, ks = kicks(t, r, d);
@@ -84,6 +79,14 @@ export function placements(b, t, wantPath = false) {
         }
       }
     }
+    if (fits(b, t, r, x - 1, y)) push(key(r, x - 1, y, 0), k, 0);
+    if (fits(b, t, r, x + 1, y)) push(key(r, x + 1, y, 0), k, 1);
+    // au repos : c'est un placement
+    if (!fits(b, t, r, x, y + 1)) {
+      const ts = isT ? tspinAt(b, r, x, y, s) : 0;
+      const sig = sigOf(t, r, x, y) * 3 + ts;
+      if (!out.has(sig)) out.set(sig, { t, r, x, y, ts, k });
+    } else push(key(r, x, y + 1, 0), k, 5);
   }
   const res = [...out.values()];
   if (wantPath) for (const p of res) p.path = pathTo(p.k);

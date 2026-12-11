@@ -44,6 +44,8 @@ canvas{display:block}
 .board{position:relative}
 .ko{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:700;color:var(--brick);background:color-mix(in srgb,var(--bg) 70%,transparent)}
 .flash{height:24px;font-weight:500;color:var(--rose);text-align:center;white-space:nowrap}
+.chord{height:22px;margin-top:-8px;color:var(--mute);font-size:14px;text-align:center;white-space:nowrap}.chord b{color:var(--ink);font-weight:500}.chord span:not(:empty)::before{content:"· "}
+#sonHint{color:var(--brick);font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 14px;width:100%;max-width:400px}
 .stats div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:3px 0;font-size:14px}
 .stats span{color:var(--mute)}
@@ -67,13 +69,15 @@ canvas{display:block}
   <div class="top">
     <div>
       <h1>Labo du bot <span>Tetrazz</span></h1>
-      <p class="sub">Le bot maison joue en direct, avec les vraies règles du jeu et les lignes de déchets du versus.</p>
+      <p class="sub">Le bot maison joue en direct, avec les vraies règles du jeu, les lignes de déchets du versus et la musique du jeu.</p>
     </div>
     <div class="ctl">
       <div class="seg" role="group" aria-label="Mode"><button id="mDuel" aria-pressed="true">Duel</button><button id="mSolo" aria-pressed="false">Seul</button></div>
       <label class="sp" for="speed">Vitesse <input type="range" id="speed" min="0.5" max="8" step="0.5" value="2"><b id="speedV" style="color:var(--ink);white-space:nowrap">2 pièces/s</b></label>
       <button class="btn" id="bPause">Pause</button>
       <button class="btn pri" id="bNew">Nouvelle partie</button>
+      <div class="seg" role="group" aria-label="Son"><button data-son="0" aria-pressed="true">Son du bot A</button><button data-son="1" aria-pressed="false">Bot B</button><button data-son="-1" aria-pressed="false">Coupé</button></div>
+      <span id="sonHint">Touche la page pour entendre le son</span>
     </div>
   </div>
 
@@ -102,10 +106,21 @@ canvas{display:block}
 <script>
 const TZ = (() => {
 /*MODULES*/
-return { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, POIDS, reflechir };
+return { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir };
+})();
+// le son du jeu, repris tel quel de jeu.js : piano électrique, accords des lignes, baguettes
+const SON = (() => {
+const P = { mute: false, vol: 70, drum: 45, bg: 0 }, S = { mode: 'zen', level: 1, phase: 'play', he: 0 }, KEYPC = {};
+const NN = ['Do', 'Ré♭', 'Ré', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'La♭', 'La', 'Si♭', 'Si'];
+const voicing = () => ({ N: [] }), lightKeys = () => {}, chordEl = { classList: { remove() {} } };
+let target = null; // où écrire le nom de l'accord : { name, deg }
+const $ = (sel) => (target && (sel === '#chN' ? target.name : target.deg)) || {};
+/*SON*/
+return { ensureAudio, sticks, playClear, cadence, playSpin, attackKey, bgTick, bgReset, BIG, ac: () => AC, setTarget: (t) => { target = t; } };
 })();
 {
-const { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, POIDS, reflechir } = TZ;
+const { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir } = TZ;
+const ROW0 = TOP - 2, ROWS = VIS + 2; // on montre aussi les 2 lignes cachées où les pièces apparaissent
 const $ = (s) => document.querySelector(s);
 const LEVELS = { Rapide: { profondeur: 1, largeur: 4 }, Normal: { profondeur: 2, largeur: 10 }, Fort: { profondeur: 3, largeur: 16 }, Maximum: { profondeur: 4, largeur: 24 } };
 const GROUPS = [['Plateau', ['hauteur', 'moitieHaute', 'quartHaut', 'relief', 'reliefCarre', 'transitions', 'cavites', 'cavitesCarre', 'surplombs', 'surplombsCarre', 'couvertes', 'couvertesCarre', 'puits', 'puitsMax', 'danger']],
@@ -141,18 +156,19 @@ COLORS();
 function makeView(el, name, lvl) {
   el.innerHTML = `<div class="who"><b>${name}</b><select aria-label="Niveau du ${name}">${Object.keys(LEVELS).map((l) => `<option${l === lvl ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="stage"><div class="side">Réserve<canvas class="hold"></canvas></div><div class="board"><canvas class="main"></canvas><div class="ko" hidden>KO</div></div><div class="side">Suivantes<canvas class="next"></canvas></div></div>
-    <div class="flash" aria-live="polite"></div><div class="stats"></div>`;
-  return { el, sel: el.querySelector('select'), main: el.querySelector('.main'), hold: el.querySelector('.hold'), next: el.querySelector('.next'), ko: el.querySelector('.ko'), flash: el.querySelector('.flash'), stats: el.querySelector('.stats'), cell: 20 };
+    <div class="flash" aria-live="polite"></div><div class="chord"><b></b> <span></span></div><div class="stats"></div>`;
+  return { el, sel: el.querySelector('select'), main: el.querySelector('.main'), hold: el.querySelector('.hold'), next: el.querySelector('.next'), ko: el.querySelector('.ko'), flash: el.querySelector('.flash'),
+    chN: el.querySelector('.chord b'), chD: el.querySelector('.chord span'), stats: el.querySelector('.stats'), cell: 20, bigAt: -1e9 };
 }
 const VA = makeView($('#plA'), 'Bot A', 'Fort'), VB = makeView($('#plB'), 'Bot B', 'Normal');
 function sizeViews() {
   // la place réelle de la colonne : plateau (10 cases + jauge) et, hors téléphone, réserve et suivantes (2 × 2,8 cases)
   const col = VA.el.getBoundingClientRect().width, phone = innerWidth < 760;
   const byWidth = phone ? (col - 12) / 10 : (col - 30) / 15.6;
-  const cell = Math.max(11, Math.min(28, Math.floor(byWidth), Math.floor((innerHeight - 300) / VIS)));
+  const cell = Math.max(11, Math.min(28, Math.floor(byWidth), Math.floor((innerHeight - 300) / ROWS)));
   for (const v of [VA, VB]) {
     v.cell = cell;
-    setCanvas(v.main, W * cell + 10, VIS * cell);
+    setCanvas(v.main, W * cell + 10, ROWS * cell);
     setCanvas(v.hold, 4 * Math.round(cell * 0.7), 3 * Math.round(cell * 0.7));
     setCanvas(v.next, 4 * Math.round(cell * 0.7), 15 * Math.round(cell * 0.7));
   }
@@ -161,18 +177,28 @@ function setCanvas(c, w, h) { const r = devicePixelRatio || 1; c.width = w * r; 
 function drawPiece(ctx, t, ox, oy, c) {
   for (const [x, y] of ROT[t][0]) { ctx.fillStyle = pal[TYPES.indexOf(t) + 1]; ctx.fillRect(ox + x * c + 1, oy + y * c + 1, c - 2, c - 2); }
 }
-function draw(v, s) {
+function draw(v, s, cur) {
   const c = v.cell, ctx = v.main.getContext('2d');
-  const Wd = W * c + 10, Hd = VIS * c;
+  const Wd = W * c + 10, Hd = ROWS * c, top = 2 * c;
   ctx.clearRect(0, 0, Wd, Hd);
-  ctx.fillStyle = ui.well; ctx.fillRect(10, 0, W * c, Hd);
+  ctx.fillStyle = ui.well; ctx.fillRect(10, top, W * c, Hd - top);
   ctx.strokeStyle = ui.grid; ctx.lineWidth = 1;
-  for (let x = 1; x < W; x++) { ctx.beginPath(); ctx.moveTo(10 + x * c + .5, 0); ctx.lineTo(10 + x * c + .5, Hd); ctx.stroke(); }
-  for (let y = 1; y < VIS; y++) { ctx.beginPath(); ctx.moveTo(10, y * c + .5); ctx.lineTo(10 + W * c, y * c + .5); ctx.stroke(); }
-  for (let y = TOP; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let x = 1; x < W; x++) { ctx.beginPath(); ctx.moveTo(10 + x * c + .5, top); ctx.lineTo(10 + x * c + .5, Hd); ctx.stroke(); }
+  for (let y = 3; y < ROWS; y++) { ctx.beginPath(); ctx.moveTo(10, y * c + .5); ctx.lineTo(10 + W * c, y * c + .5); ctx.stroke(); }
+  const cell = (x, y) => ctx.fillRect(10 + x * c + 1, (y - ROW0) * c + 1, c - 2, c - 2);
+  for (let y = ROW0; y < H; y++) for (let x = 0; x < W; x++) {
     const k = s.colors[y][x]; if (!k) continue;
-    ctx.fillStyle = pal[k]; ctx.fillRect(10 + x * c + 1, (y - TOP) * c + 1, c - 2, c - 2);
+    ctx.fillStyle = pal[k]; cell(x, y);
   }
+  // la pièce en jeu, et son ombre là où elle tombera
+  if (cur && !s.dead) {
+    ctx.fillStyle = pal[TYPES.indexOf(cur.t) + 1];
+    ctx.globalAlpha = .25; for (const [x, y] of cellsOf(cur.t, cur.r, cur.x, dropY(s.board, cur))) if (y >= ROW0) cell(x, y);
+    ctx.globalAlpha = 1; for (const [x, y] of cellsOf(cur.t, cur.r, cur.x, cur.y)) if (y >= ROW0) cell(x, y);
+  }
+  // grosse attaque (quadruple, T-spin double ou triple, perfect clear) : le plateau s'illumine
+  const f = 1 - (performance.now() - v.bigAt) / 520;
+  if (f > 0) { ctx.fillStyle = `rgba(255,255,255,${(.3 * f).toFixed(3)})`; ctx.fillRect(10, top, W * c, Hd - top); }
   // déchets en attente : jauge brique à gauche
   const pend = s.garbage.reduce((a, g) => a + g[0], 0);
   ctx.fillStyle = ui.brick; ctx.fillRect(0, Hd - Math.min(VIS, pend) * c, 6, Math.min(VIS, pend) * c);
@@ -195,8 +221,9 @@ function label(r) {
 }
 
 // ---------- la partie en direct ----------
-let mode = 'duel', pps = 2, paused = false, score = [0, 0], game = null;
+let mode = 'duel', pps = 2, paused = false, pausedAt = 0, score = [0, 0], game = null, son = 0;
 function optsOf(v, poids) { return { ...LEVELS[v.sel.value], poids }; }
+// un tour complet, sans animation (pour les séries)
 function tour(s, opts, rand) {
   const pend = s.garbage.reduce((a, g) => a + g[0], 0);
   const c = reflechir({ board: s.board, cur: s.cur.t, hold: s.hold, queue: s.queue.peek(5), b2b: s.b2b, combo: s.combo, canHold: s.canHold, garbage: pend }, opts);
@@ -206,51 +233,103 @@ function tour(s, opts, rand) {
   const p = c.placement;
   return { r: lock(s, { t: p.t, r: p.r, x: p.x, y: p.y, last: p.ts ? 'rot' : 'drop', kick: p.ts === 2 ? 4 : 0 }, rand), p };
 }
+// en direct, la pièce fait à l'écran les gestes trouvés par le bot : tourner, glisser, descendre, puis chute instantanée
+const ACT = { gauche: (b, p) => move(b, p, -1), droite: (b, p) => move(b, p, 1), horaire: (b, p) => rotate(b, p, 1), antihoraire: (b, p) => rotate(b, p, -1), 180: (b, p) => rotate(b, p, 2), bas: (b, p) => down(b, p) };
+function startPiece(P, i, t0) {
+  const s = P.s, v = i ? VB : VA;
+  if (mode === 'duel') finDePartie(s, game.rand);
+  const pend = s.garbage.reduce((a, g) => a + g[0], 0);
+  const c = reflechir({ board: s.board, cur: s.cur.t, hold: s.hold, queue: s.queue.peek(5), b2b: s.b2b, combo: s.combo, canHold: s.canHold, garbage: pend }, optsOf(v, i ? poidsB : POIDS));
+  if (!c) { s.dead = true; return; }
+  if (c.hold) hold(s);
+  if (s.dead) return;
+  const pl = c.placement, path = pl.path || [], D = 1000 / pps;
+  const w = path.map((a) => (a === 'bas' ? 0.3 : 1)), tot = w.reduce((a, b) => a + b, 0);
+  const unit = Math.min(90, (D * 0.6) / (tot + 1));
+  let t = t0 + Math.min(110, D * 0.12); const times = [];
+  for (const x of w) { t += unit * x; times.push(t); }
+  P.anim = { p: { ...s.cur }, path, times, i: 0, dropAt: t + unit, pl, prevCombo: s.combo };
+  P.next = t0 + D;
+}
+function advance(P, i, now) {
+  const A = P.anim, s = P.s, v = i ? VB : VA;
+  while (A.i < A.path.length && now >= A.times[A.i]) { const q = ACT[A.path[A.i]](s.board, A.p); if (q) A.p = q; A.i++; }
+  if (now < A.dropAt) return;
+  const pl = A.pl, dist = Math.max(0, pl.y - A.p.y);
+  const r = lock(s, { t: pl.t, r: pl.r, x: pl.x, y: pl.y, last: pl.ts ? 'rot' : 'drop', kick: pl.ts === 2 ? 4 : 0 }, game.rand);
+  P.anim = null;
+  const key = r.lines ? SON.attackKey(r.lines, r.ts, r.pc) : '';
+  if (SON.BIG[key]) v.bigAt = now;
+  if (son === i && SON.ac()) {
+    SON.sticks(Math.min(1, 0.7 + dist / 40));
+    if (r.lines) SON.playClear(r.combo, key, '');
+    else if (A.prevCombo >= 2) SON.cadence('');
+    else if (r.ts) SON.playSpin('');
+  }
+  const t = label(r); if (t) v.flash.textContent = t;
+  if (r.sent && mode === 'duel') receive(game.players[1 - i].s, r.sent, (game.rand() * 10) | 0);
+}
 function newGame() {
   const seed = (Math.random() * 1e9) | 0;
-  game = { seed, rand: rng(seed ^ 0x5bd1e995), over: false, players: [newPlayer(seed), newPlayer(seed)].map((s) => ({ s, next: performance.now() + 400 })) };
+  game = { seed, rand: rng(seed ^ 0x5bd1e995), over: false, players: [newPlayer(seed), newPlayer(seed)].map((s) => ({ s, next: performance.now() + 400, anim: null })) };
   VA.ko.hidden = VB.ko.hidden = true; VA.flash.textContent = VB.flash.textContent = '';
+  for (const v of [VA, VB]) v.chN.textContent = v.chD.textContent = '';
+  SON.bgReset();
 }
 function step(now) {
   if (game && !paused && !game.over) {
     const list = mode === 'solo' ? [0] : [0, 1];
     for (const i of list) {
       const P = game.players[i]; if (P.s.dead || game.over) continue;
-      let n = 0;
-      while (now >= P.next && !P.s.dead && n++ < 3) {
-        const v = i ? VB : VA;
-        if (mode === 'duel') finDePartie(P.s, game.rand);
-        const { r } = tour(P.s, optsOf(v, i ? poidsB : POIDS), game.rand);
-        P.next += 1000 / pps;
-        const t = label(r); if (t) v.flash.textContent = t;
-        if (r && r.sent && mode === 'duel') receive(game.players[1 - i].s, r.sent, (game.rand() * 10) | 0);
-      }
-      if (now - P.next > 1000) P.next = now; // rattrapage après une pause de l'onglet
+      if (!P.anim && now - P.next > 1000) P.next = now; // rattrapage après une pause de l'onglet
+      if (!P.anim && now >= P.next) startPiece(P, i, P.next);
+      if (P.anim) advance(P, i, now);
       if (P.s.dead) {
-        (i ? VB : VA).ko.hidden = false;
+        P.anim = null; (i ? VB : VA).ko.hidden = false;
         if (mode === 'duel') { score[1 - i]++; $('#score').textContent = `${score[0]} – ${score[1]}`; }
         game.over = true; setTimeout(newGame, 2500);
       }
     }
   }
+  if (son >= 0 && SON.ac()) SON.bgTick();
+  $('#sonHint').hidden = son < 0 || (SON.ac() && SON.ac().state === 'running');
   if (game && mode === 'duel') {
     const m = game.players[0].s.mult;
     $('#midInfo').textContent = m > 1 ? `fin de partie : attaque ×${fmt(m, 2)}` : 'même suite de pièces';
   }
   if (game) {
-    draw(VA, game.players[0].s); drawStats(VA, game.players[0].s);
-    if (mode === 'duel') { draw(VB, game.players[1].s); drawStats(VB, game.players[1].s); }
+    const [a, b] = game.players;
+    draw(VA, a.s, a.anim ? a.anim.p : a.s.cur); drawStats(VA, a.s);
+    if (mode === 'duel') { draw(VB, b.s, b.anim ? b.anim.p : b.s.cur); drawStats(VB, b.s); }
   }
   requestAnimationFrame(step);
+}
+function pause() { if (paused) return; paused = true; pausedAt = performance.now(); }
+function resume() {
+  if (!paused) return; paused = false;
+  const d = performance.now() - pausedAt;
+  if (game) for (const P of game.players) { P.next += d; if (P.anim) { P.anim.times = P.anim.times.map((t) => t + d); P.anim.dropAt += d; } }
 }
 function setMode(m) {
   mode = m; $('#mDuel').setAttribute('aria-pressed', m === 'duel'); $('#mSolo').setAttribute('aria-pressed', m === 'solo');
   $('#arena').classList.toggle('solo', m === 'solo'); sizeViews(); newGame();
 }
+function setSon(i, geste = true) {
+  son = i;
+  for (const b of document.querySelectorAll('[data-son]')) b.setAttribute('aria-pressed', +b.dataset.son === i);
+  for (const v of [VA, VB]) v.chN.textContent = v.chD.textContent = '';
+  SON.setTarget(i >= 0 ? { name: (i ? VB : VA).chN, deg: (i ? VB : VA).chD } : null);
+  if (i >= 0 && geste) SON.ensureAudio();
+}
+for (const b of document.querySelectorAll('[data-son]')) b.onclick = () => setSon(+b.dataset.son);
+// les navigateurs ne jouent un son qu'après un geste : le premier clic ou la première touche ouvre le son
+const unlock = () => { if (son >= 0) SON.ensureAudio(); };
+addEventListener('pointerdown', unlock, { capture: true, passive: true });
+addEventListener('keydown', unlock, { capture: true });
 $('#mDuel').onclick = () => setMode('duel');
 $('#mSolo').onclick = () => setMode('solo');
 $('#speed').oninput = (e) => { pps = +e.target.value; $('#speedV').textContent = fmt(pps, pps % 1 ? 1 : 0) + ' pièces/s'; };
-$('#bPause').onclick = () => { paused = !paused; $('#bPause').textContent = paused ? 'Reprendre' : 'Pause'; if (!paused && game) for (const P of game.players) P.next = performance.now(); };
+$('#bPause').onclick = () => { if (paused) resume(); else pause(); $('#bPause').textContent = paused ? 'Reprendre' : 'Pause'; };
 $('#bNew').onclick = () => { score = [0, 0]; $('#score').textContent = '0 – 0'; newGame(); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', COLORS);
 new MutationObserver(COLORS).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -260,7 +339,7 @@ addEventListener('resize', sizeViews);
 let serieOn = false;
 $('#bSerie').onclick = async () => {
   if (serieOn) return; serieOn = true; $('#bSerie').disabled = true;
-  const wasPaused = paused; paused = true; $('#bPause').disabled = true;
+  const wasPaused = paused; pause(); $('#bPause').disabled = true;
   const N = 10, oA = optsOf(VA, POIDS), oB = optsOf(VB, poidsB); let w = 0, l = 0, d = 0;
   for (let g = 0; g < N; g++) {
     const seed = (Math.random() * 1e9) | 0, rand = rng(seed + 11), A = newPlayer(seed), B = newPlayer(seed);
@@ -280,13 +359,13 @@ $('#bSerie').onclick = async () => {
     $('#serieRes').innerHTML = resText(w, l, d, g + 1, N);
   }
   serieOn = false; $('#bSerie').disabled = false; $('#bPause').disabled = false;
-  paused = wasPaused; if (!paused && game) for (const P of game.players) P.next = performance.now();
+  if (!wasPaused) resume();
 };
 function resText(w, l, d, n, N) {
   const p = Math.min(1 - 0.5 / n, Math.max(0.5 / n, (w + d / 2) / n)), elo = -400 * Math.log10(1 / p - 1);
   return `Bot B : <b>${w}</b> victoire${w > 1 ? 's' : ''}, <b>${l}</b> défaite${l > 1 ? 's' : ''}${d ? `, ${d} nul${d > 1 ? 's' : ''}` : ''} sur ${n}${n < N ? ' (en cours)' : ''}. Écart d'Elo estimé : <b>${elo >= 0 ? '+' : ''}${Math.round(elo)}</b>, très approximatif sur ${n} manches.`;
 }
 
-sizeViews(); newGame(); requestAnimationFrame(step);
+sizeViews(); setSon(0, false); newGame(); requestAnimationFrame(step);
 }
 </script>

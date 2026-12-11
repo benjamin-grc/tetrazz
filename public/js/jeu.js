@@ -172,6 +172,7 @@ function update(dt){
  if(grounded()){if(S.resets>=15)return lockPiece();S.lock+=dt;if(S.lock>=500)lockPiece()}else S.lock=0;
 }
 
+/* son:début : de là jusqu'à « son:fin », le code est repris tel quel par tools/build-labo.mjs */
 /* ---------- son : piano électrique, contrebasse, batterie aux balais ---------- */
 let AC=null,bus=null,dBus=null,fBus=null,master=null,NOISE=null;
 function ensureAudio(){
@@ -333,6 +334,7 @@ function playSpin(c){const N=BG.cv&&BG.cv.length?BG.cv:[60,64,67,71],pcs=[...new
  if(!ensureAudio()||P.mute)return lightKeys(pcs,c);
  const t=qt('tri').t,a=.11/Math.sqrt(N.length);at(t,()=>lightKeys(pcs,c));
  N.forEach((m,i)=>ep(m,t+i*.045,a,1.2,i%2?.2:-.2))}
+/* son:fin */
 const SEG=[...document.querySelectorAll('#segs i')];let meterV=-1;
 function renderMeter(){const h=S.he||0;if(Math.abs(h-meterV)<.01)return;meterV=h;SEG.forEach((s,i)=>s.style.setProperty('--f',Math.max(0,Math.min(1,h-i)).toFixed(3)))}
 function sfx(k){if(!AC||P.mute)return;const t=AC.currentTime+.01;
