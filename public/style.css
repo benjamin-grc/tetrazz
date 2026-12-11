@@ -120,8 +120,6 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--main
 a.nm:hover{text-decoration:underline}
 .lv0{color:var(--lv0)}.lv1{color:var(--lv1)}.lv2{color:var(--lv2)}.lv3{color:var(--lv3)}.lv4{color:var(--lv4)}
 .lv5{color:var(--lv5)}.lv6{color:var(--lv6)}.lv7{color:var(--lv7)}.lv8{color:var(--lv8)}.lv9{color:var(--lv9)}
-.title-list{line-height:2}
-.title-list span{white-space:nowrap;margin-right:14px}
 
 /* ─── Accueil ─── */
 .hero-box{background:var(--box);border:1px solid var(--boxline);padding:28px 32px 24px;margin-top:4px}
@@ -129,12 +127,7 @@ a.nm:hover{text-decoration:underline}
 .hero-logo{display:flex;align-items:center;gap:22px}
 .brand.xl{font-size:clamp(48px,7vw,76px);font-weight:700;letter-spacing:-.02em;line-height:.88}
 #heroArt svg{display:block;height:84px;width:auto}
-.site-stats{border:1px solid var(--boxline);background:var(--bg);padding:6px 14px;border-collapse:separate;font-size:16px}
-.site-stats td{padding:3px 8px}
-.site-stats td:first-child{color:var(--main);font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tagline{text-align:center;font-size:clamp(18px,2.2vw,24px);margin-top:22px}
-.news .card-b p{max-width:72em}
-.news .tb{width:auto;margin:6px 0 12px}
 
 /* ─── Profil ─── */
 .prof{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
