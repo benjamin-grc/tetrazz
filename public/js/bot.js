@@ -9,8 +9,9 @@
 import { FULL, H, SHAPE, TOP, W, attackOf, fits, kicks } from './moteur.js';
 
 // ---------- poids réglables ----------
-// positifs : recherché ; négatifs : à éviter. Les valeurs de départ s'inspirent des bots de versus
-// connus, puis sont ajustées au banc d'essai (tools/bot-banc.mjs).
+// positifs : recherché ; négatifs : à éviter. Valeurs de départ : celles de l'évaluation par défaut
+// de Cold Clear (MinusKelvin, https://github.com/MinusKelvin/cold-clear, bot/src/evaluation/standard.rs),
+// reprises telles quelles, sauf « danger », ajouté pour Tetrazz. Pas encore réglées pour notre bot.
 export const POIDS = {
   // plateau
   hauteur: -39,            // hauteur de la plus haute colonne
