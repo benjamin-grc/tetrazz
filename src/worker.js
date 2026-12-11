@@ -8,8 +8,8 @@
 // - répond 404 aux adresses qui n'existent pas ;
 // - ajoute une empreinte (?v=…) aux fichiers appelés par la page, pour qu'ils restent en cache ;
 // - ajoute les en-têtes de sécurité.
-// Il génère aussi /sitemap.xml.
-import { SCRIPT_HASHES, SUPABASE, VERSIONS } from './generated/build.js';
+// Il sert aussi /config.js (les réglages Supabase lus par le site) et génère /sitemap.xml.
+import { CONFIG_JS, SCRIPT_HASHES, SUPABASE, VERSIONS } from './generated/build.js';
 
 const SITE = 'Tetrazz';
 const DEFAULT_ORIGIN = 'https://tetrazz.com';
@@ -49,6 +49,10 @@ export default {
     if (path === '/index.html') return Response.redirect(new URL('/' + url.search, url).href, 301);
     if (path.length > 1 && path.endsWith('/')) return Response.redirect(new URL(path.replace(/\/+$/, '') + url.search, url).href, 301);
     if (path === '/sitemap.xml') return sitemap(origin);
+    if (path === '/config.js') {
+      // appelé avec son empreinte (?v=…) par les pages : gardé un an en cache
+      return new Response(CONFIG_JS, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
+    }
 
     let meta = PAGES[path];
     if (meta) {

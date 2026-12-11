@@ -1,16 +1,53 @@
-# Relance le build Cloudflare à chaque push sur main, y compris les push qui ne déclenchent pas
-# Workers Builds tout seuls. Il faut le secret CLOUDFLARE_DEPLOY_HOOK : l'adresse du deploy hook
-# créé dans Cloudflare (Workers & Pages → tetrazz → Settings → Builds → Deploy Hooks).
-name: Déploiement Cloudflare
+# À chaque envoi sur main : lance les tests (npm test), puis, s'ils passent, relance le build
+# Cloudflare en appelant un deploy hook. Certains envois (ceux faits par Claude, par exemple) ne
+# déclenchent pas Workers Builds tout seuls. Il faut le secret CLOUDFLARE_DEPLOY_HOOK : l'adresse
+# du deploy hook créé dans Cloudflare (Workers & Pages → tetrazz → Settings → Builds → Deploy Hooks).
+name: Tests et déploiement
 on:
   push:
     branches: [main]
+    # un changement qui ne touche que la documentation ne relance ni tests ni déploiement
+    paths-ignore: ['**.md']
   workflow_dispatch:
+# plusieurs envois rapprochés : seul le dernier va jusqu'au bout
 concurrency:
   group: deploy
   cancel-in-progress: true
 jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # navigateur des tests, gardé en cache d'une exécution à l'autre
+      - id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - run: npm test
+        env:
+          CI: true
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultats-des-tests
+          path: test-results/
+          retention-days: 7
+
   deploy:
+    needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

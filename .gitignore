@@ -7,3 +7,7 @@ node_modules/
 
 # fichier écrit à chaque déploiement par scripts/build.mjs
 src/generated/
+
+# résultats des tests (npm test)
+test-results/
+playwright-report/

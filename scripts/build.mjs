@@ -1,10 +1,12 @@
 // Préparation du déploiement, lancée par Wrangler avant chaque `wrangler deploy` et `wrangler dev`
-// (voir "build" dans wrangler.jsonc) :
-// 1. écrit public/config.js à partir des variables de build Cloudflare SUPABASE_URL,
-//    SUPABASE_PUBLISHABLE_KEY et, en option, SUPABASE_PROVIDERS ;
-// 2. écrit src/generated/build.js pour le Worker : la même configuration Supabase et une empreinte
-//    de chaque fichier, ajoutée à son adresse (?v=…) pour qu'il puisse être gardé longtemps en cache.
+// (voir "build" dans wrangler.jsonc). Elle écrit src/generated/build.js pour le Worker :
+// - la configuration Supabase lue dans les variables de build Cloudflare SUPABASE_URL,
+//   SUPABASE_PUBLISHABLE_KEY et, en option, SUPABASE_PROVIDERS ; le Worker la sert dans /config.js ;
+// - une empreinte de chaque fichier du site, ajoutée à son adresse (?v=…) pour qu'il puisse être
+//   gardé longtemps en cache ;
+// - l'empreinte du script écrit dans index.html, pour la politique de sécurité.
 // Sans les deux variables Supabase, le site est publié sans comptes ni classement.
+// Le script n'écrit rien dans public/ : les tests et `wrangler dev` laissent le dépôt propre.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -14,11 +16,10 @@ const pub = join(root, 'public');
 const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
 const key = (process.env.SUPABASE_PUBLISHABLE_KEY || '').trim();
 const fail = (msg) => { console.error(`Erreur : ${msg}`); process.exit(1); };
-// écrit seulement si le contenu change : `wrangler dev` relance ce script quand public/ change,
-// et une écriture inutile le relancerait en boucle
+// écrit seulement si le contenu change, pour ne pas relancer `wrangler dev` pour rien
 const write = (p, text) => { if (!existsSync(p) || readFileSync(p, 'utf8') !== text) writeFileSync(p, text); };
 
-let supabase = { url: '', key: '' };
+let supabase = { url: '', key: '' }, providers = [];
 if (!url || !key) {
   console.log('SUPABASE_URL ou SUPABASE_PUBLISHABLE_KEY absent : site publié sans comptes ni classement.');
 } else {
@@ -33,17 +34,18 @@ if (!url || !key) {
   }
   // fournisseurs de connexion en plus du code e-mail, s'ils sont activés dans Supabase (ex. « discord,google »)
   const KNOWN = ['discord', 'google', 'github'];
-  const providers = (process.env.SUPABASE_PROVIDERS || '').split(',').map((p) => p.trim().toLowerCase()).filter(Boolean);
+  providers = (process.env.SUPABASE_PROVIDERS || '').split(',').map((p) => p.trim().toLowerCase()).filter(Boolean);
   const unknown = providers.filter((p) => !KNOWN.includes(p));
   if (unknown.length) fail(`SUPABASE_PROVIDERS : fournisseur inconnu (${unknown.join(', ')}). Possibles : ${KNOWN.join(', ')}.`);
-  const config = JSON.stringify({ supabaseUrl: url, supabaseKey: key, providers }, null, 2);
-  write(join(pub, 'config.js'), `window.TETRAZZ = ${config};\n`);
   supabase = { url, key };
   console.log(`Comptes et classement activés (${url}).`);
 }
 
+// le fichier /config.js servi par le Worker, lu par public/js/site.js
+const configJs = `window.TETRAZZ = ${JSON.stringify({ supabaseUrl: supabase.url, supabaseKey: supabase.key, providers })};\n`;
+
 // empreinte de chaque fichier servi, pour les adresses versionnées
-const versions = {};
+const versions = { '/config.js': createHash('sha256').update(configJs).digest('hex').slice(0, 10) };
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -66,6 +68,7 @@ mkdirSync(join(root, 'src', 'generated'), { recursive: true });
 write(join(root, 'src', 'generated', 'build.js'),
   '// Fichier écrit par scripts/build.mjs à chaque déploiement : ne pas modifier, ne pas versionner.\n' +
   `export const SUPABASE = ${JSON.stringify(supabase)};\n` +
+  `export const CONFIG_JS = ${JSON.stringify(configJs)};\n` +
   `export const SCRIPT_HASHES = ${JSON.stringify(scriptHashes)};\n` +
   `export const VERSIONS = ${JSON.stringify(versions, null, 1)};\n`);
 console.log(`${Object.keys(versions).length} fichiers versionnés pour le cache.`);

@@ -5,8 +5,8 @@
   "name": "tetrazz",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
-  // avant chaque déploiement : écrit public/config.js et src/generated/build.js
-  // à partir des variables de build Supabase (voir scripts/build.mjs)
+  // avant chaque déploiement : écrit src/generated/build.js à partir des variables de build
+  // Supabase et des fichiers de public/ (voir scripts/build.mjs)
   // (wrangler dev le relance quand un fichier de public/ change)
   "build": { "command": "node scripts/build.mjs", "watch_dir": "public" },
   // domaine principal : www et l'adresse en workers.dev y sont redirigés
@@ -19,7 +19,7 @@
     "run_worker_first": [
       "/*",
       "!/js/*", "!/vendor/*", "!/fonts/*", "!/icons/*",
-      "!/style.css", "!/config.js", "!/og.png", "!/robots.txt", "!/manifest.webmanifest"
+      "!/style.css", "!/og.png", "!/robots.txt", "!/manifest.webmanifest"
     ]
   },
   // journaux du Worker dans le tableau de bord Cloudflare

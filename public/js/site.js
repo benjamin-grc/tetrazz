@@ -1,5 +1,5 @@
 // Tetrazz : le site autour du jeu. Navigation, accueil, classement, comptes et profils.
-// Les comptes et le classement passent par Supabase (réglages dans config.js).
+// Les comptes et le classement passent par Supabase (réglages dans /config.js, servi par le Worker).
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

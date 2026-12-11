@@ -1,0 +1,16 @@
+{
+  "name": "tetrazz",
+  "private": true,
+  "type": "module",
+  "description": "Tetrazz, le jeu de blocs où chaque ligne effacée joue un accord de jazz.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "playwright test",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "wrangler": "4.172.1"
+  },
+  "engines": { "node": ">=22" }
+}
