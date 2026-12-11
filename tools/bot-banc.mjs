@@ -35,11 +35,11 @@ export function versus(seed, optsA, optsB, maxPieces = 1500) {
     for (const [me, op, o] of [[A, B, optsA], [B, A, optsB]]) {
       finDePartie(me, rand);
       const r = jouerTour(me, o, rand);
-      if (me.dead) return { winner: me === A ? 'B' : 'A', pieces: i };
+      if (me.dead) return { winner: me === A ? 'B' : 'A', pieces: i, A, B };
       if (r && r.sent) receive(op, r.sent, (rand() * 10) | 0);
     }
   }
-  return { winner: 'nul', pieces: maxPieces };
+  return { winner: 'nul', pieces: maxPieces, A, B };
 }
 
 if (process.argv[1].endsWith('bot-banc.mjs')) {
