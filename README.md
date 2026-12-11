@@ -154,7 +154,7 @@ npx wrangler dev
 
 Le site s'ouvre sur http://localhost:8787. Ouvrir `index.html` directement ne marche pas, parce que les pages ont de vraies adresses. Sans réglages Supabase, le jeu marche sans comptes : records et réglages restent sur l'appareil.
 
-Pour tester les comptes en local, lance `SUPABASE_URL=… SUPABASE_PUBLISHABLE_KEY=… node scripts/config.mjs` avant `wrangler dev`. Ne committe pas le `public/config.js` rempli ainsi.
+Pour tester les comptes en local, lance `SUPABASE_URL=… SUPABASE_PUBLISHABLE_KEY=… npx wrangler dev` : le script de configuration tourne avant le serveur. Ne committe pas le `public/config.js` rempli ainsi.
 
 ## Mettre en ligne avec Cloudflare
 
@@ -163,7 +163,7 @@ Cloudflare sert `public/` comme site statique. Les requêtes vers ces fichiers s
 1. Dans le tableau de bord Cloudflare, ouvre **Workers & Pages**, clique sur **Create application**, puis choisis **GitHub**. Autorise l'application Cloudflare sur ce dépôt.
 2. Règle le projet :
    - **Nom** : `tetrazz`, le même que dans `wrangler.jsonc`, sinon le build échoue ;
-   - **Build command** : `node scripts/config.mjs` ;
+   - **Build command** : peut rester vide. `wrangler.jsonc` lance lui-même `node scripts/config.mjs` avant chaque déploiement ;
    - **Deploy command** : `npx wrangler deploy`, la valeur par défaut.
 3. Clique sur **Save and Deploy**. Le site est servi sur `tetrazz.<ton-sous-domaine>.workers.dev`. Ensuite, chaque push sur `main` le redéploie.
 4. Le domaine `tetrazz.com` est branché dans le tableau de bord, dans **Workers & Pages → tetrazz → Settings → Domains & Routes**, avec `www.tetrazz.com`. Il n'est pas dans `wrangler.jsonc` : si on y ajoute un jour des `routes`, il faut y mettre ces deux domaines, sinon le déploiement les retire.

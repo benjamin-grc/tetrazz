@@ -3,6 +3,9 @@
 {
   "name": "tetrazz",
   "compatibility_date": "2026-11-01",
+  // avant chaque déploiement, écrit public/config.js à partir des variables de build Supabase,
+  // même si la commande de build du tableau de bord est vide
+  "build": { "command": "node scripts/config.mjs" },
   "assets": {
     "directory": "./public",
     // les adresses comme /blitz ou /joueur/alice renvoient la page du site
