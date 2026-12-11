@@ -4,3 +4,6 @@ node_modules/
 .wrangler/
 .dev.vars
 *.zip
+
+# fichier écrit à chaque déploiement par scripts/build.mjs
+src/generated/

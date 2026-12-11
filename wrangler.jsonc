@@ -1,14 +1,30 @@
-// Tetrazz sur Cloudflare Workers : un site statique servi depuis public/.
+// Tetrazz sur Cloudflare Workers : les fichiers de public/ servis tels quels, et un Worker (src/worker.js)
+// devant les pages pour les titres, les aperçus de partage, les pages joueur, les 404 et la sécurité.
 // Le nom doit être identique à celui du Worker dans le tableau de bord Cloudflare.
 {
   "name": "tetrazz",
+  "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
-  // avant chaque déploiement, écrit public/config.js à partir des variables de build Supabase,
-  // même si la commande de build du tableau de bord est vide
-  "build": { "command": "node scripts/config.mjs" },
+  // avant chaque déploiement : écrit public/config.js et src/generated/build.js
+  // à partir des variables de build Supabase (voir scripts/build.mjs)
+  // (wrangler dev le relance quand un fichier de public/ change)
+  "build": { "command": "node scripts/build.mjs", "watch_dir": "public" },
+  // domaine principal : www et l'adresse en workers.dev y sont redirigés
+  "vars": { "CANONICAL_ORIGIN": "https://tetrazz.com" },
   "assets": {
     "directory": "./public",
-    // les adresses comme /blitz ou /joueur/alice renvoient la page du site
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    // le Worker passe en premier pour les pages ; ces dossiers et fichiers partent directement
+    "run_worker_first": [
+      "/*",
+      "!/js/*", "!/vendor/*", "!/fonts/*", "!/icons/*",
+      "!/style.css", "!/config.js", "!/og.png", "!/robots.txt", "!/manifest.webmanifest"
+    ]
+  },
+  // journaux du Worker dans le tableau de bord Cloudflare
+  "observability": { "enabled": true }
+  // Le domaine tetrazz.com est branché dans le tableau de bord (Settings → Domains & Routes).
+  // Si on ajoute un jour des "routes" ici, il faut y mettre tetrazz.com et www.tetrazz.com,
+  // sinon le déploiement les retire.
 }

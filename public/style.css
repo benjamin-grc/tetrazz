@@ -1,9 +1,17 @@
 /* Tetrazz : styles. Un site de communauté classique : barre grise, panneaux encadrés,
    tableaux compacts, pseudos colorés selon le titre. Police Ubuntu, aucun arrondi. */
+/* Ubuntu, servie depuis le site (licence Ubuntu Font Licence, voir /fonts/Ubuntu-UFL.txt) ;
+   le sous-ensemble latin-ext ne se charge que si une page contient ces caractères */
+@font-face{font-family:"Ubuntu";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/ubuntu-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Ubuntu";font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/ubuntu-latin-500.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Ubuntu";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/ubuntu-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Ubuntu";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/ubuntu-latin-ext-400.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Ubuntu";font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/ubuntu-latin-ext-500.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Ubuntu";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/ubuntu-latin-ext-700.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 :root{color-scheme:light dark;
 /* palette du site : vieux rose #c3839c, vert d'eau #72b2a4, sable #c9ae89, brique #c15e5e, anthracite #565155.
    Les variantes plus sombres (en clair) ou plus claires (en sombre) servent au texte, pour rester lisibles. */
---bg:light-dark(#ffffff,#1c1a1b);--ink:light-dark(#565155,#ece6e9);--mute:light-dark(#777075,#a79fa4);
+--bg:light-dark(#ffffff,#1c1a1b);--ink:light-dark(#565155,#ece6e9);--mute:light-dark(#6e686c,#a79fa4);
 --line:light-dark(#e8e3e5,#393437);--navbar:light-dark(#f8f5f6,#242123);--th:light-dark(#f4f0f2,#262325);
 --box:light-dark(#f5f0ea,#28241f);--boxline:light-dark(#c9ae89,#5c4e3c);
 --info:light-dark(#f4e9ed,#2d2328);--infoline:light-dark(#e3cad4,#4a3741);
@@ -32,7 +40,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 button:disabled{cursor:default}
 :focus-visible{outline:2px solid var(--main);outline-offset:1px}
 h1,h2,h3,h4{font-weight:500;line-height:1.2;margin:0}
-h1{font-size:32px;margin:28px 0 14px}
+h1,.h-page{font-size:32px;margin:28px 0 14px}
 h3{font-size:20px}
 h4{font-size:17px;margin:18px 0 6px}
 p{margin:0 0 10px}
@@ -87,6 +95,9 @@ main.playing>.foot{display:none}
 .panel{border:1px solid var(--line);padding:14px 18px;background:var(--bg)}
 .panel h3{margin-bottom:10px}
 .strip{background:var(--info);border:1px solid var(--infoline);padding:8px 14px;text-align:center;font-size:14px;margin-top:14px}
+/* place gardée pendant le chargement des blocs remplis par le site, pour que la page ne saute pas */
+.strip:empty{min-height:39px}
+#hlSprint:empty,#hlBlitz:empty{min-height:220px}
 .field{display:grid;gap:4px;margin-top:12px}
 .field label{font-size:14px;font-weight:500}
 .inp,select{font:inherit;font-size:15px;min-height:38px;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
@@ -133,9 +144,9 @@ a.nm:hover{text-decoration:underline}
 .hero-box{background:var(--box);border:1px solid var(--boxline);padding:28px 32px 24px;margin-top:4px}
 .hero-top{display:flex;align-items:center;justify-content:space-around;gap:24px 40px;flex-wrap:wrap}
 .hero-logo{display:flex;align-items:center;gap:22px}
-.brand.xl{font-size:clamp(48px,7vw,76px);font-weight:700;letter-spacing:-.02em;line-height:1}
+.brand.xl{font-size:clamp(48px,7vw,76px);font-weight:700;letter-spacing:-.02em;line-height:1;margin:0}
 #heroArt svg{display:block;height:84px;width:auto}
-.tagline{text-align:center;font-size:clamp(18px,2.2vw,24px);margin-top:22px}
+.tagline{text-align:center;font-size:clamp(18px,2.2vw,24px);font-weight:500;line-height:1.2;margin:22px 0 0}
 
 /* ─── Profil ─── */
 .prof{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
@@ -281,7 +292,7 @@ a.nm:hover{text-decoration:underline}
 .nav-links{width:100%;justify-content:space-between;overflow-x:auto;margin:2px 0 4px}
 .nav-links a{padding:8px 6px;font-size:15px}
 #navMe{margin-left:4px;padding-left:10px}
-h1{font-size:26px;margin:22px 0 12px}
+h1,.h-page{font-size:26px;margin:22px 0 12px}
 .playbar{padding-top:6px;padding-bottom:6px}
 .playbar h1{font-size:18px}
 .stage{width:100%;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto auto;grid-template-areas:"hold stats next" "well well well" "music music music";column-gap:12px;row-gap:10px}

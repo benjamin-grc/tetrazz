@@ -56,7 +56,9 @@ if(/error_description=/.test(location.hash)){
 
 /* ---------- navigation ---------- */
 const VIEWS=['home','play','lb','profile','player','404'];
-const PAGE_TITLES={home:'Tetrazz',lb:'Classement · Tetrazz',profile:'Profil · Tetrazz',player:'Joueur · Tetrazz','404':'Page introuvable · Tetrazz'};
+// titres des pages : les mêmes que ceux posés par le Worker (src/worker.js), pour la navigation sans rechargement
+const PAGE_TITLES={home:'Tetrazz : le jeu de blocs où chaque ligne joue du jazz',lb:'Classement 40 lignes · Tetrazz',lbBlitz:'Classement Blitz · Tetrazz',profile:'Profil · Tetrazz','404':'Page introuvable · Tetrazz',
+ sprint:'40 lignes : efface 40 lignes le plus vite possible · Tetrazz',blitz:'Blitz : deux minutes pour marquer le plus de points · Tetrazz',zen:'Zen : jouer sans chrono ni fin · Tetrazz'};
 let cur=null;
 function route(){
  const p=location.pathname.replace(/\/+$/,'')||'/',m=/^\/joueur\/([A-Za-z0-9_-]{1,32})$/.exec(p);
@@ -78,7 +80,7 @@ function show(v,arg){
  main.classList.toggle('playing',v==='play');
  const key=v==='play'?arg:v==='lb'?'classement':v==='profile'?'profil':'';
  for(const a of $$('[data-nav]'))a.dataset.nav===key?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
- document.title=v==='play'?G.modes[arg].name+' · Tetrazz':PAGE_TITLES[v]||'Tetrazz';
+ document.title=v==='play'?PAGE_TITLES[arg]:v==='lb'&&arg==='blitz'?PAGE_TITLES.lbBlitz:v==='player'?arg+' · Tetrazz':PAGE_TITLES[v]||'Tetrazz';
  main.scrollTop=0;
  if(v==='home')renderHome();
  else if(v==='play')G.enter(arg);
@@ -342,9 +344,9 @@ async function renderPlayer(name){
  const {data:p,error}=await tq(sb.from('profiles').select('id,username,created_at,zen_level,zen_lines,zen_score').eq('username',name).maybeSingle());
  if(cur!=='player')return;
  if(error){body.innerHTML='<p class="msg err">Profil indisponible pour l’instant.</p>';return}
- if(!p){body.innerHTML=`<h1>Joueur introuvable</h1><p class="muted">Personne ne joue sous le pseudo ${esc(name)}.</p><p><a href="/classement" data-link>Voir le classement</a></p>`;return}
- document.title=p.username+' · Tetrazz';
+ if(!p){document.title='Joueur introuvable · Tetrazz';body.innerHTML=`<h1>Joueur introuvable</h1><p class="muted">Personne ne joue sous le pseudo ${esc(name)}.</p><p><a href="/classement" data-link>Voir le classement</a></p>`;return}
  const d=await playerData(p);if(cur!=='player')return;
+ document.title=`${p.username} · ${titleOf(d.stats&&d.stats.best_sprint)} · Tetrazz`;
  body.innerHTML=profileHTML(p,d,false)}
 
 /* ---------- parties terminées : enregistrement et rang ---------- */

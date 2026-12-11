@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /profil
+
+Sitemap: https://tetrazz.com/sitemap.xml

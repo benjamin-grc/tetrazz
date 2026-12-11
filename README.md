@@ -130,17 +130,39 @@ Tous les sons sont synthétisés en direct avec la Web Audio API.
 ## Structure
 
 ```
-public/                 le site publié
+public/                 les fichiers du site, servis tels quels
   index.html            les pages (une seule page HTML, adresses gérées par site.js)
   style.css
   js/jeu.js             le jeu : moteur, maniabilité, harmonie, son, rendu
   js/site.js            le site : navigation, accueil, classement, comptes, profils
   vendor/supabase.js    client Supabase 2.119.0, copié tel quel (licence MIT à côté)
+  fonts/                Ubuntu et Monocraft, avec leurs licences
+  icons/, og.png        icônes de l'application et image d'aperçu des liens partagés
+  manifest.webmanifest  pour installer le site comme une application sur téléphone
+  robots.txt, _headers  consignes aux moteurs de recherche, durée de cache des fichiers
   config.js             réglages Supabase, réécrit au déploiement
-scripts/config.mjs      écrit public/config.js à partir des variables de build
+src/worker.js           le Worker devant les pages (voir ci-dessous)
+scripts/build.mjs       lancé avant chaque déploiement : config.js, empreintes des fichiers
 supabase/schema.sql     tables, règles d'accès, vues de classement, suppression de compte
 supabase/email-code.html  modèle d'e-mail avec le code de connexion
 wrangler.jsonc          configuration Cloudflare
+```
+
+### Le Worker
+
+Les fichiers (JS, CSS, polices, images) partent directement. Les pages passent d'abord par `src/worker.js`, qui :
+
+- redirige `www.tetrazz.com` et l'adresse en workers.dev vers `tetrazz.com` ;
+- donne à chaque page son titre, sa description, son adresse de référence et son aperçu de partage (Open Graph), et affiche directement la bonne vue, avant même le JavaScript ;
+- remplit les pages joueur depuis Supabase : « Lina · Maître · Tetrazz », records et nombre de parties ;
+- répond 404 aux adresses qui n'existent pas, et aux joueurs inconnus ;
+- ajoute une empreinte (`?v=…`) aux fichiers appelés par la page : ils restent un an en cache, et l'adresse change dès que leur contenu change ;
+- ajoute les en-têtes de sécurité, dont une politique de contenu qui n'autorise que les scripts du site et Supabase ;
+- génère `/sitemap.xml`, avec les pages des joueurs classés.
+
+C'est aussi là que viendront la validation des scores côté serveur, le versus classé et l'abonnement.
+
+Les titres des pages sont écrits deux fois, dans `src/worker.js` et dans `PAGE_TITLES` de `public/js/site.js` (pour la navigation sans rechargement), tout comme les seuils des titres de joueur : il faut garder les deux identiques.
 ```
 
 ## Lancer en local
@@ -149,7 +171,7 @@ wrangler.jsonc          configuration Cloudflare
 npx wrangler dev
 ```
 
-Le site s'ouvre sur http://localhost:8787. Ouvrir `index.html` directement ne marche pas, parce que les pages ont de vraies adresses. Sans réglages Supabase, le jeu marche sans comptes : records et réglages restent sur l'appareil.
+Le site s'ouvre sur http://localhost:8787, avec le Worker. Ouvrir `index.html` directement ne marche pas, parce que les pages ont de vraies adresses. Sans réglages Supabase, le jeu marche sans comptes : records et réglages restent sur l'appareil.
 
 Pour tester les comptes en local, lance `SUPABASE_URL=… SUPABASE_PUBLISHABLE_KEY=… npx wrangler dev` : le script de configuration tourne avant le serveur. Ne committe pas le `public/config.js` rempli ainsi.
 
@@ -160,7 +182,7 @@ Cloudflare sert `public/` comme site statique. Les requêtes vers ces fichiers s
 1. Dans le tableau de bord Cloudflare, ouvre **Workers & Pages**, clique sur **Create application**, puis choisis **GitHub**. Autorise l'application Cloudflare sur ce dépôt.
 2. Règle le projet :
    - **Nom** : `tetrazz`, le même que dans `wrangler.jsonc`, sinon le build échoue ;
-   - **Build command** : peut rester vide. `wrangler.jsonc` lance lui-même `node scripts/config.mjs` avant chaque déploiement ;
+   - **Build command** : peut rester vide. `wrangler.jsonc` lance lui-même `node scripts/build.mjs` avant chaque déploiement ;
    - **Deploy command** : `npx wrangler deploy`, la valeur par défaut.
 3. Clique sur **Save and Deploy**. Le site est servi sur `tetrazz.<ton-sous-domaine>.workers.dev`. Ensuite, chaque push sur `main` le redéploie. Certains push ne déclenchent pas Workers Builds tout seuls (ceux faits par Claude, par exemple) : la GitHub Action `.github/workflows/deploy.yml` relance alors le build en appelant un deploy hook. Pour l'activer :
    - dans Cloudflare, **Workers & Pages → tetrazz → Settings → Builds → Deploy Hooks → Add**, branche `main`, et copie l'adresse du hook ;
