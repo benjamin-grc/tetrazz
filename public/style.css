@@ -45,9 +45,7 @@ p{margin:0 0 10px}
 .navbar{flex:none;background:var(--navbar);padding-top:env(safe-area-inset-top,0px)}
 .nav-in{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px}
 .brand{font-size:24px;font-weight:500;color:var(--ink);letter-spacing:-.01em;white-space:nowrap}
-/* « azz » en Kaushan Script, une police au pinceau sous licence libre SIL OFL (voir /fonts/Kaushan-Script-OFL.txt) */
-@font-face{font-family:"Kaushan Script";src:url(/fonts/kaushan-script-latin-400.woff2) format("woff2");font-weight:400;font-display:block}
-.brand span{color:var(--rose);font-family:"Kaushan Script",var(--font);font-weight:400;font-size:1.1em;letter-spacing:0;margin-left:.04em}
+.brand span{color:var(--rose)}
 .brand:hover{text-decoration:none}
 .nav-links{display:flex;align-items:center;gap:2px}
 .nav-links a{padding:8px 10px;color:var(--mute);white-space:nowrap}
