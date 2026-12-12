@@ -1,0 +1,52 @@
+{
+ "note": "SPSA en auto-affrontement, niveau Normal, 1300 tours (5200 parties), 12/12/2026. Contre les poids de départ au niveau Fort : 61 % sur 100 parties (+78 Elo, 95 % : +14 à +147). Contre Cold Clear 2 à 20 ms, mêmes 40 parties : 9-31 (poids de départ : 13-27). Pas adopté.",
+ "tours": 1300,
+ "poids": {
+  "hauteur": -36,
+  "moitieHaute": -116,
+  "quartHaut": -493,
+  "relief": -22,
+  "reliefCarre": -4,
+  "transitions": -12,
+  "cavites": -160,
+  "cavitesCarre": -5,
+  "surplombs": -36,
+  "surplombsCarre": -5,
+  "couvertes": -20,
+  "couvertesCarre": -4,
+  "puits": 59,
+  "puitsMax": 17,
+  "colonnePuits": [
+   20,
+   23,
+   20,
+   50,
+   59,
+   21,
+   59,
+   10,
+   -10,
+   24
+  ],
+  "tslot": [
+   12,
+   167,
+   176,
+   438
+  ],
+  "danger": -42,
+  "b2b": 102,
+  "ligne1": -130,
+  "ligne2": -115,
+  "ligne3": -65,
+  "ligne4": 398,
+  "tspin1": 124,
+  "tspin2": 424,
+  "tspin3": 524,
+  "mini1": -175,
+  "mini2": -78,
+  "perfectClear": 999,
+  "comboAttaque": 140,
+  "tGaspille": -142
+ }
+}
