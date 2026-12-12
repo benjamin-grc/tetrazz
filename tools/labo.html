@@ -107,7 +107,7 @@ canvas{display:block}
 <script>
 const TZ = (() => {
 /*MODULES*/
-return { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, etatDe, NIVEAUX, etatTBP, placementDe };
+return { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, NIVEAUX, etatTBP, placementDe };
 })();
 // le son du jeu, repris tel quel de jeu.js : piano électrique, accords des lignes, baguettes
 const SON = (() => {
@@ -187,14 +187,14 @@ class ColdClear {
 }
 
 {
-const { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, etatDe, NIVEAUX, etatTBP, placementDe } = TZ;
+const { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, NIVEAUX, etatTBP, placementDe } = TZ;
 const ROW0 = TOP - 2, ROWS = VIS + 2; // on montre aussi les 2 lignes cachées où les pièces apparaissent
 const $ = (s) => document.querySelector(s);
 const LEVELS = NIVEAUX;
 const GROUPS = [['Plateau', ['hauteur', 'moitieHaute', 'quartHaut', 'relief', 'reliefCarre', 'transitions', 'cavites', 'cavitesCarre', 'surplombs', 'surplombsCarre', 'couvertes', 'couvertesCarre', 'puits', 'puitsMax', 'danger']],
-  ['Emplacements de T-spin (0 à 3 lignes)', ['tslot']], ['Coups', ['b2b', 'ligne1', 'ligne2', 'ligne3', 'ligne4', 'tspin1', 'tspin2', 'tspin3', 'mini1', 'mini2', 'perfectClear', 'comboAttaque', 'tGaspille']], ['Ouverture (avant le premier déchet)', ['pcImpossible']]];
+  ['Emplacements de T-spin (0 à 3 lignes)', ['tslot']], ['Coups', ['b2b', 'ligne1', 'ligne2', 'ligne3', 'ligne4', 'tspin1', 'tspin2', 'tspin3', 'mini1', 'mini2', 'perfectClear', 'comboAttaque', 'tGaspille']]];
 const NAMES = { hauteur: 'Hauteur', moitieHaute: 'Au-dessus de 10', quartHaut: 'Au-dessus de 15', relief: 'Relief', reliefCarre: 'Relief²', transitions: 'Transitions', cavites: 'Cavités', cavitesCarre: 'Cavités²', surplombs: 'Surplombs', surplombsCarre: 'Surplombs²', couvertes: 'Cases couvertes', couvertesCarre: 'Couvertes²', puits: 'Puits', puitsMax: 'Puits max', danger: 'Déchets en attente',
-  b2b: 'Back-to-back', ligne1: 'Simple', ligne2: 'Double', ligne3: 'Triple', ligne4: 'Quadruple', tspin1: 'T-spin simple', tspin2: 'T-spin double', tspin3: 'T-spin triple', mini1: 'Mini simple', mini2: 'Mini double', perfectClear: 'Perfect clear', comboAttaque: 'Attaque de combo', tGaspille: 'T gaspillé', pcImpossible: 'Perfect clear devenu impossible' };
+  b2b: 'Back-to-back', ligne1: 'Simple', ligne2: 'Double', ligne3: 'Triple', ligne4: 'Quadruple', tspin1: 'T-spin simple', tspin2: 'T-spin double', tspin3: 'T-spin triple', mini1: 'Mini simple', mini2: 'Mini double', perfectClear: 'Perfect clear', comboAttaque: 'Attaque de combo', tGaspille: 'T gaspillé' };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 let poidsB = clone(POIDS);
 try { const s = localStorage.getItem('tz-labo-poids'); if (s) poidsB = { ...poidsB, ...JSON.parse(s) }; } catch (e) {}
@@ -293,7 +293,8 @@ let mode = 'duel', pps = 2, paused = false, pausedAt = 0, score = [0, 0], game =
 function optsOf(v, poids) { return { ...LEVELS[v.sel.value], poids }; }
 // un tour complet, sans animation (pour les séries)
 function tour(s, opts, rand) {
-  const c = reflechir(etatDe(s), opts);
+  const pend = s.garbage.reduce((a, g) => a + g[0], 0);
+  const c = reflechir({ board: s.board, cur: s.cur.t, hold: s.hold, queue: s.queue.peek(5), b2b: s.b2b, combo: s.combo, canHold: s.canHold, garbage: pend }, opts);
   if (!c) { s.dead = true; return { r: null, p: null }; }
   if (c.hold) hold(s);
   if (s.dead) return { r: null, p: null };
@@ -308,7 +309,8 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let ccMs = 20;
 // notre bot choisit son coup (avec le chemin pour l'animation)
 function choixTZ(s, opts) {
-  const c = reflechir(etatDe(s), opts);
+  const pend = s.garbage.reduce((a, g) => a + g[0], 0);
+  const c = reflechir({ board: s.board, cur: s.cur.t, hold: s.hold, queue: s.queue.peek(5), b2b: s.b2b, combo: s.combo, canHold: s.canHold, garbage: pend }, opts);
   if (!c) { s.dead = true; return null; }
   if (c.hold) hold(s);
   return s.dead ? null : c.placement;

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TYPES, cellsOf, down, dropY, fromRows, move, rng, rotate, spawn, tspin } from '../../public/js/moteur.js';
-import { pcFaisable, placements, placementsRapides, reflechir } from '../../public/js/bot.js';
+import { placements, placementsRapides, reflechir } from '../../public/js/bot.js';
 
 // rejoue une suite d'actions depuis l'apparition, puis la chute instantanée
 function rejouer(b, t, path) {
@@ -71,13 +71,4 @@ test('la recherche en arbre trouve aussi le T-spin double, avec son chemin', () 
   assert.equal(c.placement.ts, 2);
   const q = rejouer(b, 'T', c.placement.path);
   assert.deepEqual([q.r, q.x, q.y], [c.placement.r, c.placement.x, c.placement.y]);
-});
-
-test('ouverture : perfect clear encore possible ou non', () => {
-  assert.equal(pcFaisable(fromRows(['..........'])), true);
-  assert.equal(pcFaisable(fromRows(['##........', '##........'])), true);          // un O dans le coin
-  assert.equal(pcFaisable(fromRows(['###.......', '#.#.......'])), false);         // trou fermé d'une case
-  assert.equal(pcFaisable(fromRows(['#.........', '#.........', '#.........', '#.........', '#.........'])), false); // plus de 4 lignes
-  assert.equal(pcFaisable(fromRows(['#########.', '#########.'])), true);          // perfect clear sur 3 lignes
-  assert.equal(pcFaisable(fromRows(['#########.'])), false);                       // 9 cases : jamais un multiple de 4 à compléter
 });

@@ -2,13 +2,14 @@
 //   solo   : le bot joue N pièces seul ; mesure attaque par pièce, lignes, T-spins, quadruples, survie
 //   versus : deux réglages du bot s'affrontent avec les déchets ; mesure les victoires et l'écart d'Elo
 import { H, TOP, finDePartie, hold, lock, newPlayer, receive, rng, toRows } from '../public/js/moteur.js';
-import { POIDS, etatDe, reflechir } from '../public/js/bot.js';
+import { POIDS, reflechir } from '../public/js/bot.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 
 // un tour de bot : choisit le coup, passe par la réserve si besoin, pose la pièce
 export function jouerTour(s, opts, rand) {
-  const choix = reflechir(etatDe(s), opts);
+  const pending = s.garbage.reduce((a, g) => a + g[0], 0);
+  const choix = reflechir({ board: s.board, cur: s.cur.t, hold: s.hold, queue: s.queue.peek(5), b2b: s.b2b, combo: s.combo, canHold: s.canHold, garbage: pending }, opts);
   if (!choix) { s.dead = true; return null; }
   if (choix.hold) hold(s);
   if (s.dead) return null;

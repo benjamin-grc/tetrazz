@@ -39,8 +39,6 @@ export const POIDS = {
   perfectClear: 999,
   comboAttaque: 150,       // par ligne envoyée grâce au combo
   tGaspille: -152,         // T posé sans T-spin
-  // ouverture : tant qu'aucun déchet n'est arrivé, le bot vise des perfect clears
-  pcImpossible: -1000,     // plateau d'où plus aucun perfect clear n'est possible (4 lignes au plus)
 };
 
 // ---------- recherche des placements ----------
@@ -315,50 +313,6 @@ function noterCoup(P, t, res, ts, b2bBefore, combo) {
 // mesuré sur un ordinateur portable récent : Rapide < 1 ms, Normal 4 ms, Fort 15 ms, Maximum 20 ms.
 export const NIVEAUX = { Rapide: { profondeur: 1, largeur: 4 }, Normal: { profondeur: 3, largeur: 12 }, Fort: { profondeur: 4, largeur: 24 }, Maximum: { profondeur: 5, largeur: 24 } };
 
-// ---------- l'état d'un joueur, tel que le bot le voit ----------
-export function etatDe(s) {
-  const garbage = s.garbage.reduce((a, g) => a + g[0], 0);
-  return { board: s.board, cur: s.cur.t, hold: s.hold, queue: s.queue.peek(5), b2b: s.b2b, combo: s.combo, canHold: s.canHold,
-    garbage, sac: s.queue.reste ? s.queue.reste(5) : null, ouverture: !s.recu && !garbage };
-}
-
-// ---------- ouverture : perfect clears ----------
-// Un perfect clear (plateau entièrement vidé) envoie 10 lignes. Tant qu'il n'a reçu aucun déchet, le bot
-// pénalise les plateaux d'où un perfect clear n'est plus possible dans les 4 lignes du bas : pile plus haute
-// que 4 lignes, ou trou fermé, ou zone vide dont la taille n'est pas un multiple de 4 (chaque pièce remplit
-// 4 cases). Sa recherche habituelle, qui regarde 4 ou 5 pièces à l'avance, trouve ensuite la fin du perfect clear.
-const zone = new Int32Array(4), vide = new Int32Array(4);
-export function pcFaisable(b) {
-  for (let y = H - 5; y >= 0; y--) if (b[y]) return false;
-  let cells = 0, h = 0;
-  for (let i = 0; i < 4; i++) { const row = b[H - 4 + i]; cells += popcount(row); if (row && !h) h = 4 - i; }
-  if (!cells) return true;
-  // un perfect clear sur L lignes demande 10 L − cases, multiple de 4
-  for (let L = h; L <= 4; L++) if ((10 * L - cells) % 4 === 0 && zonesOk(b, L)) return true;
-  return false;
-}
-function zonesOk(b, L) {
-  const y0 = H - L;
-  for (let i = 0; i < L; i++) vide[i] = ~b[y0 + i] & FULL;
-  for (let i = 0; i < L; i++) {
-    while (vide[i]) {
-      // une zone vide, remplie de proche en proche à partir d'une case
-      zone.fill(0); zone[i] = vide[i] & -vide[i];
-      for (let change = true; change;) {
-        change = false;
-        for (let j = 0; j < L; j++) {
-          const z = zone[j], g = (z | (z << 1) | (z >> 1) | (j ? zone[j - 1] : 0) | (j < L - 1 ? zone[j + 1] : 0)) & vide[j];
-          if (g !== z) { zone[j] = g; change = true; }
-        }
-      }
-      let n = 0;
-      for (let j = 0; j < L; j++) { n += popcount(zone[j]); vide[j] &= ~zone[j]; }
-      if (n % 4 || !zone[0]) return false; // taille impossible, ou zone fermée par le haut
-    }
-  }
-  return true;
-}
-
 // ---------- choisir un coup ----------
 // etat : { board, cur, hold, queue (pièces suivantes), b2b, combo, canHold, garbage (lignes en attente),
 //          sac (pièces encore possibles dans le sac en cours après la file, facultatif) }
@@ -382,23 +336,18 @@ function choixDe(nd, seq) {
   return out;
 }
 // l'enfant d'un nœud : la pièce t posée en p
-function enfant(P, nd, t, p, hold, pos, d, garbRacine, ouverture) {
+function enfant(P, nd, t, p, hold, pos, d, garbRacine) {
   const res = place(nd.board, p);
   const ts = res.lines ? p.ts : 0, hard = res.lines === 4 || ts > 0, combo = res.lines ? nd.combo + 1 : -1;
   const coup = noterCoup(P, t, res, p.ts, nd.b2b, Math.max(0, combo));
   const garb = d === 0 ? Math.max(0, (garbRacine || 0) - attackOf(res.lines, ts, hard && nd.b2b, Math.max(0, combo), res.pc)) : nd.garb;
   const acc = nd.acc + coup * Math.pow(0.9, d);
-  const pc = ouverture && !pcFaisable(res.board) ? P.pcImpossible || 0 : 0;
-  return { board: res.board, hold, pos, b2b: res.lines ? hard : nd.b2b, combo, acc, garb, value: acc + evaluer(res.board, P, garb) + pc };
+  return { board: res.board, hold, pos, b2b: res.lines ? hard : nd.b2b, combo, acc, garb, value: acc + evaluer(res.board, P, garb) };
 }
 
 // ---------- recherche en faisceau : à chaque pièce, on garde les « largeur » meilleures pistes ----------
 function faisceau(etat, options) {
-  const P = options.poids || POIDS, largeur = options.largeur || 16;
-  // en ouverture, tant qu'un perfect clear reste possible, on regarde toutes les pièces connues : le plateau
-  // ne fait que 4 lignes, les placements sont peu nombreux, et la fin du perfect clear devient visible plus tôt
-  const pcVise = etat.ouverture && (P.pcImpossible || 0) < 0 && pcFaisable(etat.board);
-  const prof = pcVise ? Math.max(options.profondeur || 3, options.profondeurPC || 6) : options.profondeur || 3;
+  const P = options.poids || POIDS, largeur = options.largeur || 16, prof = options.profondeur || 3;
   const seq = [etat.cur, ...etat.queue];
   const racine = { board: etat.board, hold: etat.hold, pos: 0, b2b: etat.b2b, combo: etat.combo, acc: 0, first: null, canHold: etat.canHold !== false };
   let couche = [racine], meilleur = null;
@@ -407,7 +356,7 @@ function faisceau(etat, options) {
     for (const nd of couche) {
       for (const c of choixDe(nd, seq)) {
         for (const p of placementsRapides(nd.board, c.t)) {
-          const e = enfant(P, nd, c.t, p, c.hold, c.pos, d, etat.garbage, etat.ouverture);
+          const e = enfant(P, nd, c.t, p, c.hold, c.pos, d, etat.garbage);
           e.first = nd.first || { hold: c.viaHold, placement: p };
           suivante.push(e);
         }
@@ -438,11 +387,11 @@ function choisirRang(n, rand) {
   for (let i = 0; i < n; i++) { r -= POIDS_RANG[Math.min(i, 127)]; if (r <= 0) return i; }
   return n - 1;
 }
-function developper(P, nd, seq, garbRacine, ouverture) {
+function developper(P, nd, seq, garbRacine) {
   const d = nd.depth;
   const ajoute = (liste, t, hold, pos, sac, viaHold) => {
     for (const p of placementsRapides(nd.board, t)) {
-      const e = enfant(P, nd, t, p, hold, pos, d, garbRacine, ouverture);
+      const e = enfant(P, nd, t, p, hold, pos, d, garbRacine);
       e.depth = d + 1; e.sac = sac; e.parent = nd; e.move = { hold: viaHold, placement: p }; e.children = null; e.spec = null;
       liste.push(e);
     }
@@ -482,7 +431,7 @@ function arbre(etat, options) {
   const sac = etat.sac ? etat.sac.reduce((m, t) => m | BIT[t], 0) || TOUT : TOUT;
   const racine = { board: etat.board, hold: etat.hold, pos: 0, b2b: etat.b2b, combo: etat.combo, acc: 0, garb: 0, depth: 0, sac,
     canHold: etat.canHold !== false, parent: null, children: null, spec: null, value: 0 };
-  developper(P, racine, seq, etat.garbage, etat.ouverture);
+  developper(P, racine, seq, etat.garbage);
   const fin = options.temps ? performance.now() + options.temps : 0, max = options.noeuds || Infinity;
   for (let n = 1; n < max; n++) {
     if (fin && (n & 3) === 0 && performance.now() >= fin) break;
@@ -493,7 +442,7 @@ function arbre(etat, options) {
       nd = liste[choisirRang(liste.length, rand)];
     }
     if (nd.children || nd.spec) break; // la racine elle-même est sans issue
-    developper(P, nd, seq, etat.garbage, etat.ouverture);
+    developper(P, nd, seq, etat.garbage);
     remonter(nd);
   }
   const best = racine.children && racine.children[0];
