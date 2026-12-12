@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TYPES, cellsOf, down, dropY, fromRows, move, rng, rotate, spawn, tspin } from '../../public/js/moteur.js';
-import { placements, placementsRapides, reflechir } from '../../public/js/bot.js';
+import { eloDeForce, forceDeElo, placements, placementsRapides, reflechir, reglageForce } from '../../public/js/bot.js';
 
 // rejoue une suite d'actions depuis l'apparition, puis la chute instantanée
 function rejouer(b, t, path) {
@@ -71,4 +71,21 @@ test('la recherche en arbre trouve aussi le T-spin double, avec son chemin', () 
   assert.equal(c.placement.ts, 2);
   const q = rejouer(b, 'T', c.placement.path);
   assert.deepEqual([q.r, q.x, q.y], [c.placement.r, c.placement.x, c.placement.y]);
+});
+
+test('force : de 0 (débutant) à 1 (le plus fort), réglages monotones et Elo croissant', () => {
+  const a = reglageForce(0), b = reglageForce(1);
+  assert.deepEqual([a.profondeur, a.technique, a.gaffe > 0, b.profondeur, b.technique, b.gaffe, b.bruit], [2, 0, true, 5, 1, 0, 0]);
+  let prev = null;
+  for (let i = 0; i <= 20; i++) {
+    const f = i / 20, r = reglageForce(f);
+    if (prev) {
+      assert.ok(r.profondeur >= prev.profondeur && r.largeur >= prev.largeur && r.technique >= prev.technique && r.reserve >= prev.reserve && r.pps >= prev.pps);
+      assert.ok(r.gaffe <= prev.gaffe && r.bruit <= prev.bruit);
+      assert.ok(eloDeForce(f) >= eloDeForce(prev.force));
+      assert.ok(Math.abs(forceDeElo(eloDeForce(f)) - f) < 0.051, `force ${f}`);
+    }
+    prev = r;
+  }
+  assert.equal(reglageForce(-3).force, 0); assert.equal(reglageForce(7).force, 1);
 });

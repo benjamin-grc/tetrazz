@@ -317,21 +317,24 @@ export const NIVEAUX = { Rapide: { profondeur: 1, largeur: 4 }, Normal: { profon
 // Ce qui sépare un débutant d'un expert, réglé ensemble par la force f :
 // - la vision : combien de pièces il regarde à l'avance (2 à 5) et combien de pistes il garde (2 à 24) ;
 // - la technique : à 0, il ignore T-spins, back-to-back et puits, et efface les lignes dès qu'il peut ;
-//   elle vient entre f = 0,15 et f = 0,65 ;
-// - la justesse : des erreurs d'appréciation (bruit sur la note de chaque coup), fortes à f = 0, nulles à 1 ;
-// - la réserve : il ne s'en sert qu'à partir de f = 0,1 ;
+//   elle vient entre f = 0,1 et f = 0,6 ;
+// - les gaffes : de temps en temps (20 % des coups à f = 0, jamais à f = 1), il joue un des 3 coups qui
+//   semblent bons sur le moment au lieu du meilleur ; plus un léger bruit dans son appréciation ;
+// - la réserve : il y pense un coup sur trois à f = 0, puis de plus en plus souvent, à chaque coup dès f = 0,3 ;
 // - la vitesse conseillée contre un humain, de 0,5 à 3 pièces par seconde (le banc d'essai joue au tour
 //   par tour : la vitesse n'y compte pas, l'Elo mesuré ne dépend que de la qualité des coups).
+// Les gaffes et la réserve varient en continu : elles lissent les marches que fait la profondeur.
 const borne01 = (x) => Math.max(0, Math.min(1, +x || 0));
 export function reglageForce(force) {
   const f = borne01(force);
   return {
     force: f,
-    profondeur: f < 0.35 ? 2 : f < 0.6 ? 3 : f < 0.85 ? 4 : 5,
+    profondeur: f < 0.3 ? 2 : f < 0.55 ? 3 : f < 0.8 ? 4 : 5,
     largeur: Math.round(2 + 22 * f),
-    technique: borne01((f - 0.15) / 0.5),
-    bruit: Math.round(60 * (1 - f) * (1 - f)),
-    reserve: f >= 0.1,
+    technique: borne01((f - 0.1) / 0.5),
+    gaffe: Math.round(0.2 * Math.pow(1 - f, 1.5) * 1000) / 1000,
+    bruit: Math.round(40 * (1 - f) * (1 - f)),
+    reserve: Math.round((0.3 + 0.7 * borne01(f / 0.3)) * 100) / 100,
     pps: Math.round((0.5 + 2.5 * f * f) * 100) / 100,
   };
 }
@@ -371,7 +374,8 @@ function gauss(rand) { let u = 0; while (!u) u = rand(); return Math.sqrt(-2 * M
 // etat : { board, cur, hold, queue (pièces suivantes), b2b, combo, canHold, garbage (lignes en attente),
 //          sac (pièces encore possibles dans le sac en cours après la file, facultatif) }
 // options : { poids, et soit noeuds ou temps (recherche en arbre), soit profondeur et largeur (faisceau) ;
-//             pour un bot moins fort : technique (0 à 1), bruit, reserve (false), hasard (tirage, sinon Math.random).
+//             pour un bot moins fort : technique (0 à 1), gaffe (probabilité), bruit, reserve (false ou probabilité),
+//             hasard (tirage, sinon Math.random).
 //             reglageForce(f) donne toutes ces options pour une force f entre 0 et 1 }
 // Renvoie { hold, placement (avec path), note } ou null si aucun coup n'est possible.
 export function reflechir(etat, options = {}) {
@@ -404,10 +408,12 @@ function enfant(P, nd, t, p, hold, pos, d, garbRacine) {
 // ---------- recherche en faisceau : à chaque pièce, on garde les « largeur » meilleures pistes ----------
 function faisceau(etat, options) {
   const P = poidsTechnique(options.poids || POIDS, options.technique ?? 1), largeur = options.largeur || 16, prof = options.profondeur || 3;
-  const bruit = options.bruit || 0, rand = options.hasard || Math.random, reserve = options.reserve !== false;
+  const bruit = options.bruit || 0, rand = options.hasard || Math.random;
+  // réserve : true/false, ou la probabilité d'y penser à ce coup-ci
+  const reserve = options.reserve === false ? false : typeof options.reserve === 'number' ? rand() < options.reserve : true;
   const seq = [etat.cur, ...etat.queue];
   const racine = { board: etat.board, hold: etat.hold, pos: 0, b2b: etat.b2b, combo: etat.combo, acc: 0, first: null, canHold: reserve && etat.canHold !== false };
-  let couche = [racine], meilleur = null;
+  let couche = [racine], meilleur = null, premiers = [];
   for (let d = 0; d < prof; d++) {
     const suivante = [];
     for (const nd of couche) {
@@ -423,8 +429,14 @@ function faisceau(etat, options) {
     }
     if (!suivante.length) break;
     suivante.sort((a, b) => b.value - a.value);
+    if (d === 0) premiers = suivante;
     couche = suivante.slice(0, largeur);
     meilleur = couche[0];
+  }
+  // gaffe : un des 3 coups qui semblent les meilleurs sur le moment, sans regarder plus loin
+  if (meilleur && options.gaffe && premiers.length > 1 && rand() < options.gaffe) {
+    const g = premiers[(rand() * Math.min(3, premiers.length)) | 0];
+    return { hold: g.first.hold, placement: g.first.placement, note: g.value };
   }
   return meilleur ? { hold: meilleur.first.hold, placement: meilleur.first.placement, note: meilleur.value } : null;
 }
