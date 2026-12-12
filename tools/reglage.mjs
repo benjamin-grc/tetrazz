@@ -9,10 +9,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { POIDS } from '../public/js/bot.js';
+import { NIVEAUX, POIDS } from '../public/js/bot.js';
 import { versus } from './bot-banc.mjs';
 
-const NIVEAUX = { Rapide: { profondeur: 1, largeur: 4 }, Normal: { profondeur: 2, largeur: 10 }, Fort: { profondeur: 3, largeur: 16 } };
 
 // ---------- les poids à plat, et retour ----------
 export const CLES = Object.keys(POIDS);

@@ -101,13 +101,13 @@ canvas{display:block}
     <div class="wgrid" id="weights"></div>
   </section>
 
-  <p class="note">Les deux bots reçoivent la même suite de pièces. Après 100 pièces, la fin de partie commence : l'attaque grossit à chaque pièce et une ligne de déchets arrive toutes les 3 pièces, sinon deux bots de même force ne finiraient jamais. Chaque niveau fixe combien de pièces le bot regarde à l'avance et combien de pistes il garde : Rapide 1 et 4, Normal 2 et 10, Fort 3 et 16, Maximum 4 et 24. Cold Clear 2 est le bot open source de MinusKelvin (licence MIT ou Apache 2.0), compilé ici en WebAssembly et branché par le Tetris Bot Protocol ; notre moteur fait l'arbitre, et il réfléchit sur un seul cœur pendant le temps choisi. Notre bot réfléchit environ 15 à 20 ms par pièce au niveau Fort.</p>
+  <p class="note">Les deux bots reçoivent la même suite de pièces. Après 100 pièces, la fin de partie commence : l'attaque grossit à chaque pièce et une ligne de déchets arrive toutes les 3 pièces, sinon deux bots de même force ne finiraient jamais. Chaque niveau fixe combien de pièces le bot regarde à l'avance et combien de pistes il garde : Rapide 1 et 4, Normal 3 et 12, Fort 4 et 24, Maximum 5 et 24. Cold Clear 2 est le bot open source de MinusKelvin (licence MIT ou Apache 2.0), compilé ici en WebAssembly et branché par le Tetris Bot Protocol ; notre moteur fait l'arbitre, et il réfléchit sur un seul cœur pendant le temps choisi. Notre bot réfléchit environ 15 ms par pièce au niveau Fort et 20 ms au niveau Maximum.</p>
 </div>
 
 <script>
 const TZ = (() => {
 /*MODULES*/
-return { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, etatTBP, placementDe };
+return { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, NIVEAUX, etatTBP, placementDe };
 })();
 // le son du jeu, repris tel quel de jeu.js : piano électrique, accords des lignes, baguettes
 const SON = (() => {
@@ -187,10 +187,10 @@ class ColdClear {
 }
 
 {
-const { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, etatTBP, placementDe } = TZ;
+const { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, NIVEAUX, etatTBP, placementDe } = TZ;
 const ROW0 = TOP - 2, ROWS = VIS + 2; // on montre aussi les 2 lignes cachées où les pièces apparaissent
 const $ = (s) => document.querySelector(s);
-const LEVELS = { Rapide: { profondeur: 1, largeur: 4 }, Normal: { profondeur: 2, largeur: 10 }, Fort: { profondeur: 3, largeur: 16 }, Maximum: { profondeur: 4, largeur: 24 } };
+const LEVELS = NIVEAUX;
 const GROUPS = [['Plateau', ['hauteur', 'moitieHaute', 'quartHaut', 'relief', 'reliefCarre', 'transitions', 'cavites', 'cavitesCarre', 'surplombs', 'surplombsCarre', 'couvertes', 'couvertesCarre', 'puits', 'puitsMax', 'danger']],
   ['Emplacements de T-spin (0 à 3 lignes)', ['tslot']], ['Coups', ['b2b', 'ligne1', 'ligne2', 'ligne3', 'ligne4', 'tspin1', 'tspin2', 'tspin3', 'mini1', 'mini2', 'perfectClear', 'comboAttaque', 'tGaspille']]];
 const NAMES = { hauteur: 'Hauteur', moitieHaute: 'Au-dessus de 10', quartHaut: 'Au-dessus de 15', relief: 'Relief', reliefCarre: 'Relief²', transitions: 'Transitions', cavites: 'Cavités', cavitesCarre: 'Cavités²', surplombs: 'Surplombs', surplombsCarre: 'Surplombs²', couvertes: 'Cases couvertes', couvertesCarre: 'Couvertes²', puits: 'Puits', puitsMax: 'Puits max', danger: 'Déchets en attente',

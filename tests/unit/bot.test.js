@@ -2,8 +2,8 @@
 // avec les règles du moteur, en rejouant sa suite d'actions.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TYPES, down, dropY, fromRows, move, rng, rotate, spawn, tspin } from '../../public/js/moteur.js';
-import { placements, reflechir } from '../../public/js/bot.js';
+import { TYPES, cellsOf, down, dropY, fromRows, move, rng, rotate, spawn, tspin } from '../../public/js/moteur.js';
+import { placements, placementsRapides, reflechir } from '../../public/js/bot.js';
 
 // rejoue une suite d'actions depuis l'apparition, puis la chute instantanée
 function rejouer(b, t, path) {
@@ -48,4 +48,27 @@ test('le bot trouve le T-spin double quand l’emplacement est prêt', () => {
   const c = reflechir({ board: b, cur: 'T', hold: null, queue: ['O', 'I', 'L', 'J', 'S'], b2b: false, combo: -1 }, { profondeur: 1 });
   assert.equal(c.placement.t, 'T');
   assert.equal(c.placement.ts, 2);
+});
+
+test('la recherche rapide des placements trouve les mêmes placements, ou presque', () => {
+  let tous = 0, trouves = 0;
+  const sig = (p) => cellsOf(p.t, p.r, p.x, p.y).map(([x, y]) => y * 10 + x).sort((a, c) => a - c).join(',') + '/' + p.ts;
+  for (let seed = 1; seed <= 40; seed++) {
+    const b = plateau(seed);
+    for (const t of TYPES) {
+      const lent = new Set(placements(b, t).map(sig)), rapide = placementsRapides(b, t).map(sig);
+      for (const k of rapide) assert.ok(lent.has(k), `placement rapide introuvable : ${k}`);
+      tous += lent.size; trouves += new Set(rapide).size;
+    }
+  }
+  assert.ok(trouves / tous > 0.97, `seulement ${trouves} sur ${tous}`);
+});
+
+test('la recherche en arbre trouve aussi le T-spin double, avec son chemin', () => {
+  const b = fromRows(['##........', '#...######', '##.#######']);
+  const c = reflechir({ board: b, cur: 'T', hold: null, queue: ['O', 'I', 'L', 'J', 'S'], b2b: false, combo: -1 }, { noeuds: 50, hasard: rng(1) });
+  assert.equal(c.placement.t, 'T');
+  assert.equal(c.placement.ts, 2);
+  const q = rejouer(b, 'T', c.placement.path);
+  assert.deepEqual([q.r, q.x, q.y], [c.placement.r, c.placement.x, c.placement.y]);
 });

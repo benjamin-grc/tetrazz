@@ -176,7 +176,7 @@ Les titres des pages sont écrits deux fois, dans `src/worker.js` et dans `PAGE_
 Le futur mode versus se jouera d'abord contre un bot maison. Il est écrit en deux modules, sans affichage, qui tournent aussi bien dans le navigateur que dans Node :
 
 - `public/js/moteur.js` : les règles de `jeu.js` (SRS et 180°, sac de 7, réserve, T-spins, barème d'attaque, combos, B2B, perfect clear), plus les lignes de déchets du versus. Les annulations d'attaque se font comme en ligne : l'attaque efface d'abord les déchets en attente, le reste part chez l'adversaire. Après 100 pièces, la fin de partie commence (attaque multipliée et une ligne de déchets toutes les 3 pièces) pour qu'un duel entre bots finisse toujours.
-- `public/js/bot.js` : le bot. Il trouve toutes les positions atteignables de la pièce (y compris glissées sous un surplomb et T-spins), note chaque plateau avec des poids réglables (`POIDS` : hauteur, relief, cavités, puits, emplacements de T-spin, valeur de chaque type de ligne…), et cherche plusieurs pièces à l'avance (recherche en faisceau, avec la réserve). Deux réglages fixent sa force : `profondeur` (pièces regardées à l'avance) et `largeur` (pistes gardées).
+- `public/js/bot.js` : le bot. Il trouve toutes les positions atteignables de la pièce (y compris glissées sous un surplomb et T-spins), note chaque plateau avec des poids réglables (`POIDS`, repris de Cold Clear : hauteur, relief, cavités, puits, emplacements de T-spin, valeur de chaque type de ligne…), et cherche plusieurs pièces à l'avance (recherche en faisceau, avec la réserve). Deux réglages fixent sa force : `profondeur` (pièces regardées à l'avance) et `largeur` (pistes gardées) ; `NIVEAUX` en donne quatre, de Rapide (moins d'1 ms par pièce) à Maximum (20 ms). Pour aller vite, la recherche des positions utilise des « cartes de collision » en bits, comme Cold Clear 2 : une pièce tombe d'un coup au lieu de descendre ligne par ligne.
 
 Pour l'essayer :
 
@@ -215,7 +215,17 @@ Premiers résultats (décembre 2026, bot Tetrazz niveau Fort, environ 18 ms par 
 | Cold Clear | 20 ms | 6 | 14 | 0,67 / 0,77 | −150 |
 | Cold Clear 2 | 100 ms | 4 | 6 | 0,72 / 0,85 | −70 (10 parties seulement) |
 
-À temps égal, Cold Clear attaque environ 20 % de plus par pièce. La fin de partie (attaque qui grossit, pluie de déchets) ajoute du hasard et resserre les écarts : il faudra plus de parties pour un Elo précis.
+Après accélération de la recherche (cartes de collision, évaluation plus rapide : 2 fois plus de positions dans le même temps), le niveau Fort regarde 4 pièces à l'avance au lieu de 3 en 15 ms :
+
+| Notre bot | Temps par pièce | Contre Cold Clear 2 à 20 ms | Attaque par pièce (Tetrazz / Cold Clear 2) | Écart d'Elo estimé |
+| --- | --- | --- | --- | --- |
+| Fort d'avant (3 pièces, 16 pistes) | 15 ms | 13 – 27 (40 parties) | 0,67 / 0,80 | −130 |
+| Fort (4 pièces, 24 pistes) | 15 ms | 52 – 28 (80 parties) | 0,78 / 0,81 | +110 |
+| Maximum (5 pièces, 24 pistes) | 20 ms | 27 – 13 (40 parties) | 0,84 / 0,84 | +130 |
+
+À prendre avec prudence : ces duels se jouent dans notre arène, à notre avantage. Cold Clear 2 ne sait pas quels déchets il va recevoir (le TBP ne le dit pas), il repart de zéro à chaque montée de déchets, il ne réfléchit que sur un cœur, et il est réglé pour d'autres règles d'attaque et sans notre fin de partie. Notre bot, lui, connaît les déchets en attente.
+
+Un réglage des poids en auto-affrontement (`tools/reglage.mjs`, 5 200 parties) a gagné 78 Elo contre l'ancien bot, mais rien contre Cold Clear 2 : il n'est pas adopté (`tools/reglages/`). Une recherche en arbre à la manière de Cold Clear est dans `bot.js`, mais elle est encore plus faible que le faisceau à temps égal.
 
 ## Lancer en local
 

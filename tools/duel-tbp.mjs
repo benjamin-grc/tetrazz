@@ -4,11 +4,10 @@
 // Même suite de pièces pour les deux, même arbitre (notre moteur), et la même fin de partie que le labo.
 import { readFileSync } from 'node:fs';
 import { finDePartie, newPlayer, receive, rng } from '../public/js/moteur.js';
-import { POIDS } from '../public/js/bot.js';
+import { NIVEAUX, POIDS } from '../public/js/bot.js';
 import { jouerTour } from './bot-banc.mjs';
 import { BotTBP, tourTBP } from './tbp.mjs';
 
-const NIVEAUX = { Rapide: { profondeur: 1, largeur: 4 }, Normal: { profondeur: 2, largeur: 10 }, Fort: { profondeur: 3, largeur: 16 }, Maximum: { profondeur: 4, largeur: 24 } };
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 
 export async function duel(bot, seed, { ms, opts, externeCommence, maxPieces = 1500, poids = POIDS }) {
@@ -45,7 +44,8 @@ if (process.argv[1].endsWith('duel-tbp.mjs')) {
   console.log(`${info.name} (${info.version}) à ${ms} ms par pièce contre le bot Tetrazz niveau ${niveau}${fp ? ` (poids de ${fp})` : ''}, ${parties} parties`);
   let g = 0, p = 0, nul = 0, piecesT = 0, piecesX = 0, attT = 0, attX = 0, temps = 0;
   for (let k = 0; k < parties; k++) {
-    const r = await duel(bot, graine * 1000 + k, { ms, opts: NIVEAUX[niveau], externeCommence: k % 2 === 1, poids });
+    const opts = arg('profondeur') ? { profondeur: +arg('profondeur'), largeur: +arg('largeur', 16) } : NIVEAUX[niveau];
+    const r = await duel(bot, graine * 1000 + k, { ms, opts, externeCommence: k % 2 === 1, poids });
     if (r.gagnant === 'tetrazz') g++; else if (r.gagnant === 'externe') p++; else nul++;
     piecesT += r.T.pieces; piecesX += r.X.pieces; attT += r.T.attack; attX += r.X.attack; temps += r.tempsT;
     console.log(`partie ${k + 1} : ${r.gagnant === 'tetrazz' ? 'Tetrazz gagne' : r.gagnant === 'externe' ? info.name + ' gagne' : 'nul'} en ${r.pieces} pièces ; attaque par pièce Tetrazz ${(r.T.attack / r.T.pieces).toFixed(2)}, ${info.name} ${(r.X.attack / r.X.pieces).toFixed(2)}`);
