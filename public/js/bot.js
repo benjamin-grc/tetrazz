@@ -353,9 +353,11 @@ function poidsTechnique(P, k) {
   }
   return m.get(cle);
 }
-// Elo de chaque force, mesuré par tools/echelle.mjs (tournoi entre forces) et ancré sur Cold Clear 2
-// (20 ms par pièce, un cœur) = 2000. Échelle provisoire, à recaler sur des parties contre des humains.
-export const ELO_FORCE = /*ECHELLE*/[[0, 0], [1, 2000]];
+// Elo de chaque force, mesuré par tools/echelle.mjs (tournoi entre forces, 480 parties, décembre 2026),
+// rendu croissant (deux paires à égalité dans le bruit), et ancré sur Cold Clear 2 à 20 ms par pièce = 2000 :
+// la force 1 l'a battu 59 – 21 sur 80 parties (+180). Les écarts entre forces voisines sont connus à ±100
+// près environ. Échelle provisoire, à recaler sur des parties contre des humains.
+export const ELO_FORCE = [[0.0, 659], [0.1, 1066], [0.2, 1196], [0.3, 1668], [0.4, 1678], [0.5, 1752], [0.6, 1995], [0.7, 2039], [0.8, 2098], [0.9, 2169], [1.0, 2179]];
 export function eloDeForce(force) {
   const f = borne01(force), T = ELO_FORCE;
   for (let i = 1; i < T.length; i++) if (f <= T[i][0]) return Math.round(T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (f - T[i - 1][0]) / (T[i][0] - T[i - 1][0]));

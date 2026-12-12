@@ -178,6 +178,14 @@ Le futur mode versus se jouera d'abord contre un bot maison. Il est écrit en de
 - `public/js/moteur.js` : les règles de `jeu.js` (SRS et 180°, sac de 7, réserve, T-spins, barème d'attaque, combos, B2B, perfect clear), plus les lignes de déchets du versus. Les annulations d'attaque se font comme en ligne : l'attaque efface d'abord les déchets en attente, le reste part chez l'adversaire. Après 100 pièces, la fin de partie commence (attaque multipliée et une ligne de déchets toutes les 3 pièces) pour qu'un duel entre bots finisse toujours.
 - `public/js/bot.js` : le bot. Il trouve toutes les positions atteignables de la pièce (y compris glissées sous un surplomb et T-spins), note chaque plateau avec des poids réglables (`POIDS`, repris de Cold Clear : hauteur, relief, cavités, puits, emplacements de T-spin, valeur de chaque type de ligne…), et cherche plusieurs pièces à l'avance (recherche en faisceau, avec la réserve). Deux réglages fixent sa force : `profondeur` (pièces regardées à l'avance) et `largeur` (pistes gardées) ; `NIVEAUX` en donne quatre, de Rapide (moins d'1 ms par pièce) à Maximum (20 ms). Pour aller vite, la recherche des positions utilise des « cartes de collision » en bits, comme Cold Clear 2 : une pièce tombe d'un coup au lieu de descendre ligne par ligne.
 
+**Force entre 0 et 1.** `reglageForce(f)` donne les réglages d'un bot de force f, pour le futur mode versus : vision (2 à 5 pièces à l'avance, 2 à 24 pistes), technique (T-spins, back-to-back et puits absents à 0, complets dès 0,6), gaffes (un des 3 coups qui semblent bons sur le moment, 20 % des coups à 0, jamais à 1), réserve (un coup sur trois à 0, toujours dès 0,3) et vitesse conseillée contre un humain (0,5 à 3 pièces par seconde). `eloDeForce(f)` et `forceDeElo(elo)` passent de l'un à l'autre, avec l'échelle mesurée par `tools/echelle.mjs` (tournoi de 480 parties entre forces voisines) et ancrée sur Cold Clear 2 à 20 ms par pièce = 2000 :
+
+| Force | 0 | 0,1 | 0,2 | 0,3 | 0,4 | 0,5 | 0,6 | 0,7 | 0,8 | 0,9 | 1 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Elo | 659 | 1066 | 1196 | 1668 | 1678 | 1752 | 1995 | 2039 | 2098 | 2169 | 2179 |
+
+Les écarts sont connus à ±100 près environ. La courbe a deux marches, là où le bot passe à 3 puis 4 pièces de vision (forces 0,3 et 0,6) : pour viser un Elo, passer par `forceDeElo`. Le banc d'essai joue au tour par tour, donc cet Elo ne mesure que la qualité des coups, pas la vitesse. C'est une échelle provisoire, à recaler sur des parties contre des humains.
+
 Une ouverture en perfect clears a été essayée puis retirée (commit 44fe6be) : seul, le bot en réussissait dans 43 parties sur 60 dès les 30 premières pièces, mais en duel elle n'apportait rien (51 % contre lui-même, 45 – 35 contre Cold Clear 2 au lieu de 52 – 28), le premier perfect clear arrivant trop tard (18e pièce en moyenne).
 
 Pour l'essayer :
