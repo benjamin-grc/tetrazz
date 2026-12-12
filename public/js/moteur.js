@@ -176,8 +176,8 @@ export function finDePartie(s, rand = Math.random, regle = FIN) {
   if (s.pieces >= regle.debut && (s.pieces - regle.debut) % regle.pluie === 0) receive(s, 1, (rand() * W) | 0);
 }
 
-// déchets reçus : un paquet de n lignes avec le même trou
-export function receive(s, n, hole) { if (n > 0) s.garbage.push([n, hole]); }
+// déchets reçus : un paquet de n lignes avec le même trou (s.recu compte tout ce qui a été reçu)
+export function receive(s, n, hole) { if (n > 0) { s.garbage.push([n, hole]); s.recu = (s.recu || 0) + n; } }
 export function riseGarbage(s, cap) {
   const b = s.board;
   let left = cap;
