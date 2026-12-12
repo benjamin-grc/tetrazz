@@ -313,10 +313,66 @@ function noterCoup(P, t, res, ts, b2bBefore, combo) {
 // mesuré sur un ordinateur portable récent : Rapide < 1 ms, Normal 4 ms, Fort 15 ms, Maximum 20 ms.
 export const NIVEAUX = { Rapide: { profondeur: 1, largeur: 4 }, Normal: { profondeur: 3, largeur: 12 }, Fort: { profondeur: 4, largeur: 24 }, Maximum: { profondeur: 5, largeur: 24 } };
 
+// ---------- force : un seul nombre entre 0 et 1 ----------
+// Ce qui sépare un débutant d'un expert, réglé ensemble par la force f :
+// - la vision : combien de pièces il regarde à l'avance (2 à 5) et combien de pistes il garde (2 à 24) ;
+// - la technique : à 0, il ignore T-spins, back-to-back et puits, et efface les lignes dès qu'il peut ;
+//   elle vient entre f = 0,15 et f = 0,65 ;
+// - la justesse : des erreurs d'appréciation (bruit sur la note de chaque coup), fortes à f = 0, nulles à 1 ;
+// - la réserve : il ne s'en sert qu'à partir de f = 0,1 ;
+// - la vitesse conseillée contre un humain, de 0,5 à 3 pièces par seconde (le banc d'essai joue au tour
+//   par tour : la vitesse n'y compte pas, l'Elo mesuré ne dépend que de la qualité des coups).
+const borne01 = (x) => Math.max(0, Math.min(1, +x || 0));
+export function reglageForce(force) {
+  const f = borne01(force);
+  return {
+    force: f,
+    profondeur: f < 0.35 ? 2 : f < 0.6 ? 3 : f < 0.85 ? 4 : 5,
+    largeur: Math.round(2 + 22 * f),
+    technique: borne01((f - 0.15) / 0.5),
+    bruit: Math.round(60 * (1 - f) * (1 - f)),
+    reserve: f >= 0.1,
+    pps: Math.round((0.5 + 2.5 * f * f) * 100) / 100,
+  };
+}
+// poids d'un joueur moins technique : T-spins et back-to-back comptent moins (mis en cache)
+const techniques = new WeakMap();
+function poidsTechnique(P, k) {
+  if (k >= 1) return P;
+  let m = techniques.get(P); if (!m) techniques.set(P, (m = new Map()));
+  const cle = Math.round(k * 100);
+  if (!m.has(cle)) {
+    // sans technique : ni T-spin ni back-to-back, pas de puits préparé pour un quadruple,
+    // et il efface les lignes dès qu'il peut, comme un débutant
+    const q = { ...P, tslot: P.tslot.map((v) => v * k), colonnePuits: P.colonnePuits.map((v) => v * k) };
+    for (const n of ['tspin1', 'tspin2', 'tspin3', 'b2b', 'tGaspille', 'puits', 'ligne1', 'ligne2', 'ligne3']) q[n] = P[n] * k;
+    m.set(cle, q);
+  }
+  return m.get(cle);
+}
+// Elo de chaque force, mesuré par tools/echelle.mjs (tournoi entre forces) et ancré sur Cold Clear 2
+// (20 ms par pièce, un cœur) = 2000. Échelle provisoire, à recaler sur des parties contre des humains.
+export const ELO_FORCE = /*ECHELLE*/[[0, 0], [1, 2000]];
+export function eloDeForce(force) {
+  const f = borne01(force), T = ELO_FORCE;
+  for (let i = 1; i < T.length; i++) if (f <= T[i][0]) return Math.round(T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (f - T[i - 1][0]) / (T[i][0] - T[i - 1][0]));
+  return T[T.length - 1][1];
+}
+// la force qui correspond à un Elo (pour proposer un adversaire à la hauteur d'un joueur)
+export function forceDeElo(elo) {
+  const T = ELO_FORCE;
+  if (elo <= T[0][1]) return T[0][0];
+  for (let i = 1; i < T.length; i++) if (elo <= T[i][1]) return T[i - 1][0] + (T[i][0] - T[i - 1][0]) * (elo - T[i - 1][1]) / (T[i][1] - T[i - 1][1]);
+  return 1;
+}
+function gauss(rand) { let u = 0; while (!u) u = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand()); }
+
 // ---------- choisir un coup ----------
 // etat : { board, cur, hold, queue (pièces suivantes), b2b, combo, canHold, garbage (lignes en attente),
 //          sac (pièces encore possibles dans le sac en cours après la file, facultatif) }
-// options : { poids, et soit noeuds ou temps (recherche en arbre), soit profondeur et largeur (faisceau) }
+// options : { poids, et soit noeuds ou temps (recherche en arbre), soit profondeur et largeur (faisceau) ;
+//             pour un bot moins fort : technique (0 à 1), bruit, reserve (false), hasard (tirage, sinon Math.random).
+//             reglageForce(f) donne toutes ces options pour une force f entre 0 et 1 }
 // Renvoie { hold, placement (avec path), note } ou null si aucun coup n'est possible.
 export function reflechir(etat, options = {}) {
   const c = options.noeuds || options.temps ? arbre(etat, options) : faisceau(etat, options);
@@ -347,9 +403,10 @@ function enfant(P, nd, t, p, hold, pos, d, garbRacine) {
 
 // ---------- recherche en faisceau : à chaque pièce, on garde les « largeur » meilleures pistes ----------
 function faisceau(etat, options) {
-  const P = options.poids || POIDS, largeur = options.largeur || 16, prof = options.profondeur || 3;
+  const P = poidsTechnique(options.poids || POIDS, options.technique ?? 1), largeur = options.largeur || 16, prof = options.profondeur || 3;
+  const bruit = options.bruit || 0, rand = options.hasard || Math.random, reserve = options.reserve !== false;
   const seq = [etat.cur, ...etat.queue];
-  const racine = { board: etat.board, hold: etat.hold, pos: 0, b2b: etat.b2b, combo: etat.combo, acc: 0, first: null, canHold: etat.canHold !== false };
+  const racine = { board: etat.board, hold: etat.hold, pos: 0, b2b: etat.b2b, combo: etat.combo, acc: 0, first: null, canHold: reserve && etat.canHold !== false };
   let couche = [racine], meilleur = null;
   for (let d = 0; d < prof; d++) {
     const suivante = [];
@@ -358,6 +415,8 @@ function faisceau(etat, options) {
         for (const p of placementsRapides(nd.board, c.t)) {
           const e = enfant(P, nd, c.t, p, c.hold, c.pos, d, etat.garbage);
           e.first = nd.first || { hold: c.viaHold, placement: p };
+          e.canHold = reserve;
+          if (bruit) e.value += bruit * gauss(rand); // erreur d'appréciation
           suivante.push(e);
         }
       }

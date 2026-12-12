@@ -38,6 +38,9 @@ select,input[type=number]{font:inherit;font-size:15px;color:var(--ink);backgroun
 .pl{display:flex;flex-direction:column;align-items:center;gap:10px}
 .who{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
 .who b{font-size:18px;font-weight:500}
+.force{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px;flex-wrap:wrap;justify-content:center}
+.force input{accent-color:var(--rose);width:140px}
+.force output{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .stage{display:grid;grid-template-columns:auto auto auto;gap:8px;align-items:start}
 .side{display:flex;flex-direction:column;gap:6px;align-items:center;color:var(--mute);font-size:13px}
 canvas{display:block}
@@ -74,6 +77,7 @@ canvas{display:block}
     <div class="ctl">
       <div class="seg" role="group" aria-label="Mode"><button id="mDuel" aria-pressed="true">Duel</button><button id="mSolo" aria-pressed="false">Seul</button></div>
       <label class="sp" for="speed">Vitesse <input type="range" id="speed" min="0.5" max="8" step="0.5" value="2"><b id="speedV" style="color:var(--ink);white-space:nowrap">2 pièces/s</b></label>
+      <label class="sp" for="vitForce"><input type="checkbox" id="vitForce" style="accent-color:var(--rose)"> Vitesse selon la force</label>
       <button class="btn" id="bPause">Pause</button>
       <button class="btn pri" id="bNew">Nouvelle partie</button>
       <div class="seg" role="group" aria-label="Son"><button data-son="0" aria-pressed="true">Son du bot A</button><button data-son="1" aria-pressed="false">Bot B</button><button data-son="-1" aria-pressed="false">Coupé</button></div>
@@ -101,13 +105,13 @@ canvas{display:block}
     <div class="wgrid" id="weights"></div>
   </section>
 
-  <p class="note">Les deux bots reçoivent la même suite de pièces. Après 100 pièces, la fin de partie commence : l'attaque grossit à chaque pièce et une ligne de déchets arrive toutes les 3 pièces, sinon deux bots de même force ne finiraient jamais. Chaque niveau fixe combien de pièces le bot regarde à l'avance et combien de pistes il garde : Rapide 1 et 4, Normal 3 et 12, Fort 4 et 24, Maximum 5 et 24. Cold Clear 2 est le bot open source de MinusKelvin (licence MIT ou Apache 2.0), compilé ici en WebAssembly et branché par le Tetris Bot Protocol ; notre moteur fait l'arbitre, et il réfléchit sur un seul cœur pendant le temps choisi. Notre bot réfléchit environ 15 ms par pièce au niveau Fort et 20 ms au niveau Maximum.</p>
+  <p class="note">Les deux bots reçoivent la même suite de pièces. Après 100 pièces, la fin de partie commence : l'attaque grossit à chaque pièce et une ligne de déchets arrive toutes les 3 pièces, sinon deux bots de même force ne finiraient jamais. La force de notre bot va de 0 à 1 et règle ensemble sa vision (2 à 5 pièces à l'avance, 2 à 24 pistes), sa technique (T-spins, back-to-back, puits : absents à 0, complets à partir de 0,65), sa justesse (erreurs d'appréciation, fortes à 0) et sa réserve (à partir de 0,1). L'Elo affiché vient d'un tournoi entre forces, ancré sur Cold Clear 2 à 20 ms par pièce = 2000 ; c'est une échelle provisoire, à recaler sur des parties contre des humains. « Vitesse selon la force » fait jouer chaque bot à sa vitesse conseillée contre un humain (0,5 à 3 pièces par seconde). Cold Clear 2 est le bot open source de MinusKelvin (licence MIT ou Apache 2.0), compilé ici en WebAssembly et branché par le Tetris Bot Protocol ; notre moteur fait l'arbitre, et il réfléchit sur un seul cœur pendant le temps choisi. Notre bot réfléchit environ 12 ms par pièce à la force 0,75 et 20 ms à la force 1.</p>
 </div>
 
 <script>
 const TZ = (() => {
 /*MODULES*/
-return { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, NIVEAUX, etatTBP, placementDe };
+return { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, NIVEAUX, reglageForce, eloDeForce, etatTBP, placementDe };
 })();
 // le son du jeu, repris tel quel de jeu.js : piano électrique, accords des lignes, baguettes
 const SON = (() => {
@@ -187,7 +191,7 @@ class ColdClear {
 }
 
 {
-const { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, NIVEAUX, etatTBP, placementDe } = TZ;
+const { H, W, TOP, VIS, TYPES, ROT, FIN, finDePartie, newPlayer, hold, lock, receive, rng, move, rotate, down, dropY, cellsOf, POIDS, reflechir, NIVEAUX, reglageForce, eloDeForce, etatTBP, placementDe } = TZ;
 const ROW0 = TOP - 2, ROWS = VIS + 2; // on montre aussi les 2 lignes cachées où les pièces apparaissent
 const $ = (s) => document.querySelector(s);
 const LEVELS = NIVEAUX;
@@ -221,14 +225,21 @@ const css = (v) => { probe.style.color = `var(--${v})`; return getComputedStyle(
 let pal, ui;
 const COLORS = () => { pal = ['', ...TYPES.split('').map(css), css('G')]; ui = { well: css('well'), grid: css('grid'), brick: css('brick') }; };
 COLORS();
-function makeView(el, name, lvl) {
-  el.innerHTML = `<div class="who"><b>${name}</b><select aria-label="Niveau du ${name}">${Object.keys(LEVELS).map((l) => `<option${l === lvl ? ' selected' : ''}>${l}</option>`).join('')}${CC2_WASM.length > 100 ? '<option value="CC2">Cold Clear 2</option>' : ''}</select></div>
+function makeView(el, name, force) {
+  el.innerHTML = `<div class="who"><b>${name}</b><select aria-label="Joueur du ${name}"><option value="TZ">Tetrazz</option>${CC2_WASM.length > 100 ? '<option value="CC2">Cold Clear 2</option>' : ''}</select></div>
+    <label class="force"><span>Force</span><input type="range" min="0" max="1" step="0.05" value="${force}" aria-label="Force du ${name}"><output></output></label>
     <div class="stage"><div class="side">Réserve<canvas class="hold"></canvas></div><div class="board"><canvas class="main"></canvas><div class="ko" hidden>KO</div></div><div class="side">Suivantes<canvas class="next"></canvas></div></div>
     <div class="flash" aria-live="polite"></div><div class="chord"><b></b> <span></span></div><div class="stats"></div>`;
-  return { el, sel: el.querySelector('select'), main: el.querySelector('.main'), hold: el.querySelector('.hold'), next: el.querySelector('.next'), ko: el.querySelector('.ko'), flash: el.querySelector('.flash'),
+  return { el, sel: el.querySelector('select'), force: el.querySelector('.force input'), forceOut: el.querySelector('.force output'), forceRow: el.querySelector('.force'), main: el.querySelector('.main'), hold: el.querySelector('.hold'), next: el.querySelector('.next'), ko: el.querySelector('.ko'), flash: el.querySelector('.flash'),
     chN: el.querySelector('.chord b'), chD: el.querySelector('.chord span'), stats: el.querySelector('.stats'), cell: 20, bigAt: -1e9 };
 }
-const VA = makeView($('#plA'), 'Bot A', 'Fort'), VB = makeView($('#plB'), 'Bot B', 'Normal');
+const VA = makeView($('#plA'), 'Bot A', 0.75), VB = makeView($('#plB'), 'Bot B', 0.5);
+// la force affichée : valeur, Elo estimé, vitesse conseillée contre un humain
+function majForce(v) {
+  const f = +v.force.value, r = reglageForce(f);
+  v.forceOut.textContent = `${fmt(f, 2)} · Elo ${eloDeForce(f)} · ${fmt(r.pps, 1)} pièces/s`;
+  v.forceRow.hidden = v.sel.value === 'CC2';
+}
 function sizeViews() {
   // la place réelle de la colonne : plateau (10 cases + jauge) et, hors téléphone, réserve et suivantes (2 × 2,8 cases)
   const col = VA.el.getBoundingClientRect().width, phone = innerWidth < 760;
@@ -278,7 +289,7 @@ function draw(v, s, cur) {
 }
 const fmt = (n, d = 0) => n.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
 function drawStats(v, s) {
-  const min = s.pieces / pps / 60;
+  const min = s.pieces / ppsDe(v === VB ? 1 : 0) / 60;
   const rows = [['Pièces', fmt(s.pieces)], ['APM', fmt(min ? s.attack / min : 0, 1)], ['Att./pièce', fmt(s.pieces ? s.attack / s.pieces : 0, 2)], ['Lignes', fmt(s.lines)], ['T-spins', fmt(s.stats.tspins)], ['Quadruples', fmt(s.stats.quads)], ['B2B max', fmt(s.stats.b2bMax)], ['Combo max', fmt(Math.max(0, s.stats.comboMax))], ['Perfect clears', fmt(s.stats.pcs)]];
   v.stats.innerHTML = rows.map(([k, x]) => `<div><span>${k}</span><b>${x}</b></div>`).join('');
 }
@@ -290,7 +301,8 @@ function label(r) {
 
 // ---------- la partie en direct ----------
 let mode = 'duel', pps = 2, paused = false, pausedAt = 0, score = [0, 0], game = null, son = 0;
-function optsOf(v, poids) { return { ...LEVELS[v.sel.value], poids }; }
+function optsOf(v, poids) { return { ...reglageForce(+v.force.value), poids }; }
+const ppsDe = (i) => ($('#vitForce').checked && !isCC(i) ? reglageForce(+(i ? VB : VA).force.value).pps : pps);
 // un tour complet, sans animation (pour les séries)
 function tour(s, opts, rand) {
   const pend = s.garbage.reduce((a, g) => a + g[0], 0);
@@ -335,7 +347,7 @@ function suiteCC(cc, s, coup, r, montee) {
 }
 function demarrerCC(cc, s) { if (!cc.synced) { cc.tbp({ type: 'stop' }); cc.tbp(etatTBP(s)); cc.synced = true; cc.t0 = performance.now(); } }
 function beginAnim(P, pl, t0, coup) {
-  const s = P.s, path = pl.path || [], D = 1000 / pps;
+  const s = P.s, path = pl.path || [], D = 1000 / ppsDe(game.players.indexOf(P));
   const w = path.map((a) => (a === 'bas' ? 0.3 : 1)), tot = w.reduce((a, b) => a + b, 0);
   const unit = Math.min(90, (D * 0.6) / (tot + 1));
   let t = t0 + Math.min(110, D * 0.12); const times = [];
@@ -345,7 +357,7 @@ function beginAnim(P, pl, t0, coup) {
 function startPiece(P, i, t0) {
   const s = P.s, v = i ? VB : VA;
   if (mode === 'duel') finDePartie(s, game.rand);
-  P.next = t0 + 1000 / pps;
+  P.next = t0 + 1000 / ppsDe(i);
   if (isCC(i)) {
     // Cold Clear réfléchit dans son worker : on lui demande son coup après le temps choisi
     const cc = ccs[i] || (ccs[i] = new ColdClear()), G = game;
@@ -353,14 +365,14 @@ function startPiece(P, i, t0) {
     cc.ready.then(async () => {
       if (game !== G) return;
       demarrerCC(cc, s);
-      await cc.think(Math.min(ccMs, 600 / pps) - (performance.now() - cc.t0));
+      await cc.think(Math.min(ccMs, 600 / ppsDe(i)) - (performance.now() - cc.t0));
       const sug = await cc.suggest();
       if (game === G) P.reply = sug;
     }).catch(() => { ccIndispo(i); P.wait = false; });
     return;
   }
   const pl = choixTZ(s, optsOf(v, i ? poidsB : POIDS));
-  if (pl) beginAnim(P, pl, P.next - 1000 / pps, null);
+  if (pl) beginAnim(P, pl, P.next - 1000 / ppsDe(i), null);
 }
 function replyCC(P, i, now) {
   const sug = P.reply; P.reply = null; P.wait = false;
@@ -448,7 +460,7 @@ addEventListener('pointerdown', unlock, { capture: true, passive: true });
 addEventListener('keydown', unlock, { capture: true });
 // changer d'adversaire relance une manche ; Cold Clear se charge à la demande
 function ccIndispo(i) {
-  (i ? VB : VA).sel.value = 'Fort'; if (ccs[i]) { ccs[i].close(); ccs[i] = null; }
+  (i ? VB : VA).sel.value = 'TZ'; majForce(i ? VB : VA); if (ccs[i]) { ccs[i].close(); ccs[i] = null; }
   $('#ccEtat').textContent = 'Cold Clear ne peut pas tourner dans ce navigateur ici (WebAssembly bloqué). Ouvre le fichier HTML directement.';
 }
 function majCC() {
@@ -461,8 +473,9 @@ function majCC() {
 for (const [i, v] of [[0, VA], [1, VB]]) v.sel.addEventListener('change', () => {
   if (!isCC(i) && ccs[i]) { ccs[i].close(); ccs[i] = null; }
   if (isCC(i) && !ccs[i]) { ccs[i] = new ColdClear(); ccs[i].ready.then(majCC, () => ccIndispo(i)); }
-  majCC(); newGame();
+  majCC(); majForce(v); newGame();
 });
+for (const v of [VA, VB]) { v.force.addEventListener('input', () => majForce(v)); majForce(v); }
 $('#ccMs').addEventListener('input', (e) => { const v = +e.target.value; if (v >= 1) ccMs = v; });
 majCC();
 $('#mDuel').onclick = () => setMode('duel');

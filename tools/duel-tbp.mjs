@@ -1,10 +1,10 @@
 // Duels entre le bot Tetrazz et un bot externe branché par le TBP (Cold Clear 2, Cold Clear…), sans écran.
-//   node tools/duel-tbp.mjs --bot <chemin du programme> [--ms 20] [--niveau Fort] [--parties 10] [--graine 1] [--poids fichier.json]
+//   node tools/duel-tbp.mjs --bot <chemin du programme> [--ms 20] [--niveau Fort | --force 0.8] [--parties 10] [--graine 1] [--poids fichier.json]
 // --ms : temps de réflexion du bot externe par pièce ; --niveau : Rapide, Normal, Fort ou Maximum pour le nôtre.
 // Même suite de pièces pour les deux, même arbitre (notre moteur), et la même fin de partie que le labo.
 import { readFileSync } from 'node:fs';
 import { finDePartie, newPlayer, receive, rng } from '../public/js/moteur.js';
-import { NIVEAUX, POIDS } from '../public/js/bot.js';
+import { NIVEAUX, POIDS, reglageForce } from '../public/js/bot.js';
 import { jouerTour } from './bot-banc.mjs';
 import { BotTBP, tourTBP } from './tbp.mjs';
 
@@ -44,7 +44,7 @@ if (process.argv[1].endsWith('duel-tbp.mjs')) {
   console.log(`${info.name} (${info.version}) à ${ms} ms par pièce contre le bot Tetrazz niveau ${niveau}${fp ? ` (poids de ${fp})` : ''}, ${parties} parties`);
   let g = 0, p = 0, nul = 0, piecesT = 0, piecesX = 0, attT = 0, attX = 0, temps = 0;
   for (let k = 0; k < parties; k++) {
-    const opts = arg('profondeur') ? { profondeur: +arg('profondeur'), largeur: +arg('largeur', 16) } : NIVEAUX[niveau];
+    const opts = arg('force') ? reglageForce(+arg('force')) : arg('profondeur') ? { profondeur: +arg('profondeur'), largeur: +arg('largeur', 16) } : NIVEAUX[niveau];
     const r = await duel(bot, graine * 1000 + k, { ms, opts, externeCommence: k % 2 === 1, poids });
     if (r.gagnant === 'tetrazz') g++; else if (r.gagnant === 'externe') p++; else nul++;
     piecesT += r.T.pieces; piecesX += r.X.pieces; attT += r.T.attack; attX += r.X.attack; temps += r.tempsT;
